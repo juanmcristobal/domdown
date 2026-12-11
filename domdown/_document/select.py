@@ -13,27 +13,54 @@ from .._constants import (
 
 _SCORE_HEADING_TAGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 _SCORE_PRE_CODE_TAGS = frozenset({"pre", "code"})
+
+
+class CandidateDiagnostics(list[dict]):
+    """Bounded sink for optional native selector evidence."""
+
+    def __init__(self, max_items: int = 100) -> None:
+        super().__init__()
+        self.max_items = max_items
+        self.considered = 0
+
+
 _SCORE_INTERACTIVE_TAGS = frozenset({"a", "button", "form", "iframe", "input", "select", "textarea"})
 
 
-def choose_root(soup: BeautifulSoup, prefer_article_body: bool = True) -> Tag:
+def choose_root(soup: BeautifulSoup, prefer_article_body: bool = True, diagnostics: list[dict] | None = None) -> Tag:
     """Choose the most relevant content root from a parsed document."""
 
     selectors = _root_selectors(prefer_article_body)
-    candidates = _collect_root_candidates(soup, selectors)
+    candidates = _collect_root_candidates(soup, selectors, diagnostics)
     if candidates:
         candidate = _pick_best_root_candidate(candidates)
         if candidate is not None:
+            if diagnostics is not None:
+                diagnostics.extend(_root_candidate_evidence(candidates, candidate, diagnostics))
             title_context = _detached_title_context(candidate)
             if title_context is not None:
-                return title_context
-            return _refine_content_root(candidate)
+                selected = title_context
+            else:
+                selected = _refine_content_root(candidate, diagnostics=diagnostics)
+            if diagnostics is not None:
+                for item in diagnostics:
+                    node = item.get("node")
+                    if isinstance(node, Tag):
+                        item["selected_after_refinement"] = node is selected
+            return selected
     if isinstance(soup.body, Tag):
-        return _refine_content_root(_best_content_subtree(soup.body))
+        candidate = _best_content_subtree(soup.body, diagnostics, "body-fallback")
+        selected = _refine_content_root(candidate, diagnostics=diagnostics)
+        if diagnostics is not None:
+            for item in diagnostics:
+                node = item.get("node")
+                if isinstance(node, Tag):
+                    item["selected_after_refinement"] = node is selected
+        return selected
     return soup
 
 
-def _best_content_subtree(root: Tag) -> Tag:
+def _best_content_subtree(root: Tag, diagnostics: list[dict] | None = None, phase: str = "content") -> Tag:
     """Prefer the most content-dense subtree inside a shell element."""
 
     container_names = {"article", "body", "div", "main", "section"}
@@ -42,13 +69,13 @@ def _best_content_subtree(root: Tag) -> Tag:
     candidates.extend(_collect_candidates(root, CONTENT_SELECTORS_FALLBACK, container_names, tier=0))
     candidates.extend(_collect_dense_descendants(root, container_names, max_depth=5))
     if candidates:
-        candidate = _pick_best_candidate(root, candidates)
+        candidate = _pick_best_candidate(root, candidates, diagnostics, phase)
         if candidate is not None:
             return candidate
     return root
 
 
-def _refine_content_root(root: Tag, max_depth: int = 4) -> Tag:
+def _refine_content_root(root: Tag, max_depth: int = 4, diagnostics: list[dict] | None = None) -> Tag:
     """Walk down one more level when a selected shell still contains a better content subtree."""
 
     current = root
@@ -64,9 +91,9 @@ def _refine_content_root(root: Tag, max_depth: int = 4) -> Tag:
                 continue
         else:
             shell_child = _best_page_shell_child(current)
-            candidate = shell_child or _best_content_subtree(current)
+            candidate = shell_child or _best_content_subtree(current, diagnostics, "refinement")
             if shell_child is not None and candidate is shell_child and _looks_like_page_shell(candidate):
-                deeper_candidate = _best_content_subtree(candidate)
+                deeper_candidate = _best_content_subtree(candidate, diagnostics, "shell-refinement")
                 if deeper_candidate is not candidate and not _looks_like_chrome(deeper_candidate):
                     candidate_words = len(candidate.get_text(" ", strip=True).split())
                     deeper_words = len(deeper_candidate.get_text(" ", strip=True).split())
@@ -101,7 +128,9 @@ def _root_selectors(prefer_article_body: bool) -> tuple[str, ...]:
     return tuple(selectors)
 
 
-def _collect_root_candidates(soup: BeautifulSoup, selectors: tuple[str, ...]) -> list[tuple[Tag, float, int]]:
+def _collect_root_candidates(
+    soup: BeautifulSoup, selectors: tuple[str, ...], diagnostics: list[dict] | None = None
+) -> list[tuple[Tag, float, int]]:
     """Collect the best candidate subtree for each matching shell."""
 
     candidates: dict[int, tuple[Tag, float, int]] = {}
@@ -120,7 +149,7 @@ def _collect_root_candidates(soup: BeautifulSoup, selectors: tuple[str, ...]) ->
             candidates[root_id] = root_entry
 
         if root_id not in best_content_by_root:
-            best_content_by_root[root_id] = _best_content_subtree(root)
+            best_content_by_root[root_id] = _best_content_subtree(root, diagnostics, "root-content")
         candidate = best_content_by_root[root_id]
         candidate_id = id(candidate)
         if candidate_id not in chrome_by_node:
@@ -447,7 +476,12 @@ def _link_density_penalty(candidate: Tag) -> float:
     return min(excess_links * 1.2, 400.0)
 
 
-def _pick_best_candidate(root: Tag, candidates: list[tuple[Tag, int, int]]) -> Tag | None:
+def _pick_best_candidate(
+    root: Tag,
+    candidates: list[tuple[Tag, int, int]],
+    diagnostics: list[dict] | None = None,
+    phase: str = "content",
+) -> Tag | None:
     """Return the most plausible non-chrome candidate from a tier."""
 
     has_non_body_candidate = any(candidate.name != "body" for candidate, _, _ in candidates)
@@ -464,10 +498,98 @@ def _pick_best_candidate(root: Tag, candidates: list[tuple[Tag, int, int]]) -> T
         ),
         reverse=True,
     )
+    if diagnostics is not None:
+        if hasattr(diagnostics, "considered"):
+            diagnostics.considered += len(candidates)
+        selected = next((node for node, _, _ in ranked if not _looks_like_chrome(node)), None)
+        for rank, (node, tier, index) in enumerate(ranked, start=1):
+            if hasattr(diagnostics, "max_items") and len(diagnostics) >= diagnostics.max_items:
+                break
+            score = (
+                _score_content(node)
+                + (tier * 0.75)
+                + _root_penalty(root, node, len(candidates))
+                + (-1000.0 if has_non_body_candidate and node.name == "body" else 0.0)
+            )
+            diagnostics.append(
+                {
+                    "phase": phase,
+                    "node": node,
+                    "native_rank": rank,
+                    "native_rank_score": score,
+                    "metrics": _native_candidate_metrics(node),
+                    "decision": (
+                        "selected"
+                        if node is selected
+                        else "rejected_chrome" if _looks_like_chrome(node) else "not_selected"
+                    ),
+                }
+            )
     for candidate, _, _ in ranked:
         if not _looks_like_chrome(candidate):
             return candidate
     return None
+
+
+def _root_candidate_evidence(
+    candidates: list[tuple[Tag, float, int]], selected: Tag, diagnostics: list[dict] | None = None
+) -> list[dict]:
+    articles = {id(node): node for node, _, _ in candidates if node.name == "article" and _is_substantive_article(node)}
+    unique_article_id = next(iter(articles)) if len(articles) == 1 else None
+    rows = []
+    ranked_candidates = sorted(
+        candidates,
+        key=lambda item: (
+            _score_content(item[0])
+            + item[1]
+            + _root_candidate_penalty(item[0])
+            + (350.0 if id(item[0]) == unique_article_id else 0.0),
+            len(item[0].get_text(" ", strip=True)),
+            -item[2],
+        ),
+        reverse=True,
+    )
+    if diagnostics is not None and hasattr(diagnostics, "considered"):
+        diagnostics.considered += len(ranked_candidates)
+    for rank, (node, weight, selector_index) in enumerate(ranked_candidates, start=1):
+        if diagnostics is not None and hasattr(diagnostics, "max_items") and len(diagnostics) >= diagnostics.max_items:
+            break
+        content_score = _score_content(node)
+        penalty = _root_candidate_penalty(node)
+        article_bonus = 350.0 if id(node) == unique_article_id else 0.0
+        rows.append(
+            {
+                "phase": "root",
+                "node": node,
+                "selector_weight": weight,
+                "content_score": content_score,
+                "root_penalty": penalty,
+                "unique_article_bonus": article_bonus,
+                "native_rank": rank,
+                "native_rank_score": content_score + weight + penalty + article_bonus,
+                "metrics": _native_candidate_metrics(node),
+                "decision": "selected" if node is selected else "not_selected",
+                "selector_order": selector_index,
+            }
+        )
+    return rows
+
+
+def _native_candidate_metrics(node: Tag) -> dict[str, int]:
+    descendants = [child for child in node.descendants if isinstance(child, Tag)]
+    return {
+        "words": len(node.get_text(" ", strip=True).split()),
+        "text_chars": len(node.get_text(" ", strip=True)),
+        "paragraphs": sum(child.name == "p" for child in descendants),
+        "headings": sum(child.name in _SCORE_HEADING_TAGS for child in descendants),
+        "list_items": sum(child.name == "li" for child in descendants),
+        "tables": sum(child.name == "table" for child in descendants),
+        "rows": sum(child.name == "tr" for child in descendants),
+        "images": sum(child.name == "img" for child in descendants),
+        "code_nodes": sum(child.name in _SCORE_PRE_CODE_TAGS for child in descendants),
+        "interactive_nodes": sum(child.name in _SCORE_INTERACTIVE_TAGS for child in descendants),
+        "descendants": len(descendants),
+    }
 
 
 def _root_selector_weight(selector: str) -> float:

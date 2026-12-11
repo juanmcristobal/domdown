@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import soupsieve
 from bs4 import BeautifulSoup, Tag
@@ -21,6 +21,7 @@ class CleanStage:
     """Remove noise and normalize the document before preservation."""
 
     name: str = "clean"
+    discovery_evidence: list[dict] | None = field(default=None, repr=False)
 
     def run(self, context: PipelineContext) -> PipelineContext:
         """Choose the main content root and strip irrelevant nodes."""
@@ -31,7 +32,19 @@ class CleanStage:
         if criteria is not None:
             return self._apply_criteria(context, criteria)
         present_before = _present_ids(context.document, context.node_ids)
-        root = choose_root(context.document, context.options.prefer_article_body)
+        root = choose_root(context.document, context.options.prefer_article_body, self.discovery_evidence)
+        if self.discovery_evidence is not None:
+            for item in self.discovery_evidence:
+                node = item.get("node")
+                if isinstance(node, Tag):
+                    item["selector"] = _candidate_selector(node)
+                    item["dom_path"] = _candidate_path(node)
+                    item["tag"] = node.name
+                    item["id"] = node.get("id")
+                    item["classes"] = list(node.get("class", []))
+                    sample = " ".join(node.get_text(" ", strip=True).split())
+                    item["sample_text"] = sample
+                    item["sample_truncated"] = len(sample) > 320
         strategy = "choose_root"
         preserve_chrome = False
         if _root_is_empty(root):
@@ -294,6 +307,25 @@ class CleanStage:
         context.extraction_metrics["after"] = _content_metrics(root, include_words=False)
         _add_retention_ratio(context.extraction_metrics)
         return context
+
+
+def _candidate_selector(node: Tag) -> str:
+    if node.get("id"):
+        return f"#{soupsieve.escape(str(node['id']))}"
+    classes = node.get("class", [])
+    suffix = "".join(f".{soupsieve.escape(str(value))}" for value in classes[:2])
+    return f"{node.name}{suffix}"
+
+
+def _candidate_path(node: Tag) -> str:
+    parts = []
+    current: Tag | None = node
+    while isinstance(current, Tag) and current.name != "[document]":
+        parent = current.parent if isinstance(current.parent, Tag) else None
+        siblings = parent.find_all(current.name, recursive=False) if parent else [current]
+        parts.append(f"{current.name}:nth-of-type({siblings.index(current) + 1})")
+        current = parent
+    return " > ".join(reversed(parts))
 
 
 def _find_node_by_id(document, node_ids, wanted):

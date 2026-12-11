@@ -41,11 +41,12 @@ class PrepareDocumentStage:
         if route == "blob":
             _prepare_github_blob(document)
         elif route == "release":
-            if _has_release_assets(document):
+            if _has_release_assets(document) and context.options.allow_external_fetches:
                 context.reproducibility_limitations.append(
                     "GitHub release assets are external; exact replay refetches the fragment and requires it to remain available and unchanged."
                 )
-            _expand_release_assets(document, context.options.base_url or GITHUB_BASE_URL)
+            if context.options.allow_external_fetches:
+                _expand_release_assets(document, context.options.base_url or GITHUB_BASE_URL)
         return context
 
 

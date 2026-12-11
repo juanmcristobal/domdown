@@ -337,6 +337,218 @@ options = DomdownOptions(
 )
 ```
 
+## Agent tools
+
+`domdown.tools` exposes nine deterministic Python functions and provider-neutral
+tool-call schemas in `domdown.tools.TOOLS`. Results are ordinary JSON-compatible
+dictionaries. These functions parse the HTML provided by the caller and do not
+fetch URLs or mutate the input string.
+
+- `run(html, options=None, criteria=None, max_markdown_length=None,
+  include_trace=True, include_full_criteria=False)` uses the existing
+  `HtmlToMarkdownPipeline`. Omit criteria to discover extraction rules; pass an
+  `ExtractionCriteria`, JSON object, or criteria JSON string to apply explicit
+  rules or replay discovered criteria. `options` is `DomdownOptions` (or its
+  object form), separate from extraction criteria. The result contains Markdown,
+  document, portable selector criteria, a compact replay summary, metadata,
+  warnings, and the pipeline trace. Set `include_full_criteria=True` for
+  document-bound node IDs needed for exact replay. Tool calls set
+  `allow_external_fetches=False` by default; pass the option explicitly to opt in
+  to the pipeline's GitHub release fragment request. The two response controls
+  are outside `DomdownOptions`; a Markdown cap retains the full hash and length,
+  and `include_trace=False` explicitly marks the trace omitted.
+- `discover(html, options=None, max_response_chars=24000, max_candidates=20,
+  include_full_criteria=False)` invokes native parsing and cleanup/discovery
+  without Markdown conversion. It exposes native candidate ranking components,
+  selected root, compact samples, decisions and portable criteria. Candidate
+  rows instrument `choose_root`; adapter/site-specific discovery may not expose
+  candidate evidence. Exact replay node IDs are opt-in.
+- `criteria_schema()` returns JSON Schema-like definitions for every current
+  `ExtractionCriteria` and `DomdownOptions` field, plus constructor and serialized
+  contracts, version 1 requirements, selector semantics, and a valid example.
+- `dom_tree(html, selector=None, max_depth=6, max_nodes=200,
+  max_text_length=120, max_response_chars=24000)` returns a compact hierarchy.
+  Truncated branches include reusable selectors, paths, omitted counts, and
+  descendant summaries plus a ready `dom_query` selector/offset so you can
+  continue exploring without requesting the full document again.
+- `dom_query(html, selector, limit=20, offset=0, max_html_length=20000,
+  max_text_length=2000, max_response_chars=24000)` returns matching elements with
+  attributes, bounded HTML and text, DOM paths, and explicit pagination/truncation
+  fields.
+
+Invalid arguments return `{ "ok": false, "error": { "code", "message" } }`.
+Field errors identify a path such as `options.emit_frontmatter` or
+`criteria.schema_version`; unknown options list the valid `DomdownOptions`
+fields. Tool argument names are exact: `emit_markdown` is not an option.
+Selectors use the same BeautifulSoup/lxml parser and SoupSieve semantics as
+DomDown; malformed HTML is handled by that parser's normal recovery behavior.
+
+```python
+from domdown.tools import dom_query, dom_tree, run
+
+html = "<article id='story'><h1>Example</h1><p>Article body.</p><aside>Signup</aside></article>"
+discovered = run(html, options={"emit_frontmatter": False})
+tree = dom_tree(html, selector="#story")
+evidence = dom_query(html, "article > aside")
+
+# Edit portable selectors, then apply them through the same pipeline.
+criteria = dict(discovered["criteria"])
+criteria.update(include=["#story"], exclude=["aside"])
+replayed = run(html, options={"emit_frontmatter": False}, criteria=criteria)
+assert replayed["ok"] and "Signup" not in replayed["markdown"]
+```
+
+For provider-neutral tool calling, pass each object in `TOOLS` as a function
+definition; it contains `name`, `description`, and a JSON Schema `parameters`
+object. Dispatch the returned function name to the matching conventional Python
+function and JSON-encode its result:
+
+```python
+import json
+from domdown import tools
+
+definitions = tools.TOOLS
+result = tools.run(html, options={"emit_frontmatter": False})
+wire_result = json.dumps(result, ensure_ascii=False)
+```
+
+The three multi-document evidence tools support criterion experiments without
+storing documents or results:
+
+- `criteria_match(documents, criteria, sample_limit=5, sample_text_length=160,
+  include_pipeline_effects=True, include_pipeline_trace=False,
+  max_response_chars=24000)` reports per-selector matches on each original
+  DOM, compact element paths/text, misses, overlaps, and aggregate document
+  counts. The default pipeline section returns compact native effects; set
+  `include_pipeline_trace=True` for the full trace. A selector match alone does
+  not establish whether content reaches Markdown. Overlaps distinguish same
+  nodes, containment, independent matches and missing matches.
+  Response caps set `truncated` and report omitted evidence counts.
+- `batch_run(documents, options=None, criteria=None, compact=False,
+  max_markdown_length=20000, include_trace=True, max_response_chars=24000)` invokes `run` independently for
+  each `{id, html, base_url?}` document. It continues after per-document errors.
+  Set `compact=True` to omit Markdown, full traces and full metadata while retaining
+  hashes, portable criteria, a replay summary, structural counts, warnings and
+  decision effects. `max_response_chars` caps the whole response and explicitly
+  counts omitted result rows or decisions.
+  Compactness changes only
+  the returned representation; the extraction remains the same.
+- `compare(baseline, candidate, max_differences=100, max_text_length=400,
+  compact=False, max_response_chars=24000)` takes two result objects containing
+  `markdown` (and optionally `id`, `criteria`, and `warnings`). The result names
+  baseline/candidate IDs and SHA-256 values. Each collection identifies
+  `only_in_baseline`, `only_in_candidate`, and `common_count`; modified text and
+  link labels carry explicit `baseline_value` and `candidate_value`. Counts
+  distinguish link occurrences from unique destinations. `compact=True` limits
+  details to 20 rows; response caps retain aggregate counts and report omitted
+  details. Structural parsing covers ATX headings, inline links/images, pipe
+  tables, fenced code, and paragraph blocks; other Markdown syntax remains in
+  text blocks. It reports evidence only; it does not rank the extractions.
+
+`compare` has a deliberate response-shape change: the ambiguous legacy
+`markdown`/`structure`/`differences` sections are replaced by `extractions`,
+`counts`, and directional `details`. Read hashes from `extractions`, structure
+counts from `counts`, and content changes from `details.<category>` fields such
+as `only_in_baseline` and `only_in_candidate`. `dom_tree` now starts at the
+document's `<html>` element rather than BeautifulSoup's synthetic `[document]`
+node. `batch_run` requires unique, non-empty IDs (up to 256 characters), as its
+tool schema already declared.
+
+`criteria_schema()` returns a portable example generated and validated through
+`ExtractionCriteria.from_json()`. Serialized criteria require `schema_version`;
+the minimal JSON object is `{"schema_version": 1}`. Python callers may instead
+use `ExtractionCriteria()` directly. Non-empty `include` selectors form a union.
+If none match, explicit Apply falls back to generic automatic selection and emits
+a warning; it can still fail if no renderable content exists. `exclude` removes
+matching nodes; `unwrap` removes matching wrappers while retaining children.
+Empty `include` in an explicit criterion also takes that fallback and is not
+equivalent to omitting criteria. Omitting criteria enables discovery, including
+site rules and eligible adapters. Generated replay metadata is tied to the source HTML
+and DomDown version; preserve the complete replay metadata unchanged for exact
+replay. Compact `criteria` omits document-specific replay fields and is portable;
+that omission does not guarantee equivalent output. Conversion settings
+belong in `options` (`DomdownOptions`); parameters such as `max_nodes`,
+`max_response_chars`, `compact`, and `max_markdown_length` control tool responses
+and are not conversion options. There is no `options.emit_markdown` field.
+`DomdownOptions()` allows external fetches for compatibility with the pipeline;
+tool-call dictionaries default `allow_external_fetches` to false. Enable it only
+when GitHub release asset expansion is needed.
+
+For example, the returned serialized example can be replayed as follows:
+
+```python
+from domdown import ExtractionCriteria
+from domdown.tools import criteria_schema, run
+
+criteria_json = criteria_schema()["serialization"]["example"]
+criteria = ExtractionCriteria.from_json(criteria_json)
+result = run("<article><p>Example</p></article>", criteria=criteria)
+```
+
+Example workflow over generic HTML documents:
+
+```python
+from domdown.tools import batch_run, compare, criteria_match, dom_query, dom_tree
+
+documents = [
+    {"id": "one", "html": "<article><h1>One</h1><p>Body one.</p><aside>Signup</aside></article>"},
+    {"id": "two", "html": "<main><h1>Two</h1><p>Body two.</p><div class='promo'>Offer</div></main>"},
+]
+baseline = batch_run(documents, options={"emit_frontmatter": False})
+
+# Inspect representative structures and evidence before forming a candidate.
+tree = dom_tree(documents[1]["html"])
+promo = dom_query(documents[1]["html"], ".promo")
+candidate_criteria = {
+    "schema_version": 1,
+    "include": ["article", "main"],
+    "exclude": ["aside", ".promo"],
+    "unwrap": [],
+}
+matches = criteria_match(documents, candidate_criteria)
+candidate = batch_run(documents, options={"emit_frontmatter": False}, criteria=candidate_criteria)
+comparisons = {
+    old["id"]: compare(old, new_result, compact=True)
+    for old, new_result in zip(baseline["results"], candidate["results"])
+    if old["ok"] and new_result["ok"]
+}
+```
+
+`dom_text_map` provides a bounded inventory of text-bearing DOM regions. Text is
+collected in DOM order; whitespace collapses across inline elements and block
+boundaries remain word boundaries. Scripts, styles, templates, SVG/canvas and
+embedded objects are excluded. Character lengths count Unicode code points.
+`include_metrics=True` adds coherent direct/descendant character counts and
+structural metrics. Region metrics overlap across ancestors and descendants,
+so do not sum them as unique document text. Samples are literal normalized
+prefix and suffix; short text is returned once in `text_start`, with an empty
+`text_end`. `text_truncated` indicates omitted middle content. Density is
+normalized text characters divided by serialized element HTML characters, and
+link text ratio is normalized anchor text divided by region text length.
+
+```python
+from domdown.tools import dom_text_map
+
+html = "<article><h1>Release</h1><p>Read the <em>release notes</em> today.</p></article>"
+mapping = dom_text_map(html, selector="body", min_text_chars=0, sample_chars=80)
+measured = dom_text_map(html, selector="body", include_metrics=True)
+found = dom_text_map(html, text="release notes")  # works across inline elements
+batch = dom_text_map([
+    {"id": "one", "html": html},
+    {"id": "two", "html": "<main><p>Another document.</p></main>"},
+], min_text_chars=0)
+```
+
+Regions include reusable CSS selectors and DOM paths, structure counts, parent
+selectors, order, and start/end samples. `selector` limits analysis to its first
+match; `max_regions`, `min_text_chars`, `max_depth`, and `max_response_chars`
+bound output. Result truncation is explicit. Passing a list of `{id, html}`
+documents returns independent per-document results and aggregate counts.
+Optional `text` searches a literal normalized phrase, including phrases split
+across inline elements, and returns the smallest containing element, ancestor
+selectors, and surrounding context. This is structural evidence, not a content
+classification or criteria recommendation.
+
 ## Real-world coverage
 
 `domdown` includes curated real-world HTML/Markdown pairs under `tests/real/` to protect the pipeline against regressions on live site shapes.

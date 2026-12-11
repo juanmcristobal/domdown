@@ -27,6 +27,7 @@ def test_options_include_pipeline_controls() -> None:
         "remove_selectors",
         "keep_selectors",
         "unwrap_selectors",
+        "allow_external_fetches",
     } <= option_fields
 
 

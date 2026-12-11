@@ -26,3 +26,4 @@ class DomdownOptions:
     remove_selectors: tuple[str, ...] = ()
     keep_selectors: tuple[str, ...] = ()
     unwrap_selectors: tuple[str, ...] = ()
+    allow_external_fetches: bool = True
