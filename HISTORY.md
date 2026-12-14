@@ -1,5 +1,11 @@
 # History
 
+## 0.4.1 (2026-12-14)
+
+* Restore the original article content when default cleanup would otherwise
+  produce an empty or nearly empty result.
+
+
 ## 0.4.0 (2026-12-14)
 
 * Add experimental high-fidelity structured JSON and semantic JSON v5 APIs

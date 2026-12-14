@@ -125,7 +125,7 @@ not persist a duplicate text-unit array.
 
 Package version, structured schema version, semantic schema version, hashing
 policy version, and tokenization policy version are distinct. Current values
-are package `0.4.0`, structured schema `1`, semantic schema `5`, hashing
+are package `0.4.1`, structured schema `1`, semantic schema `5`, hashing
 policy `1`, and tokenization policy `1`. Semantic v5 was extended
 additively with sentence records for suitable text units and addressable link
 records. The document hash changes when those newly persisted links change the
