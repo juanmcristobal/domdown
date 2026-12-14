@@ -12,8 +12,32 @@ _TEXT_BLOCKS = {"p"}
 _HEADING_RE = re.compile(r"h([1-6])\Z", re.I)
 _LANGUAGE_RE = re.compile(r"(?:^|[-_])(language|lang|highlight-source)-([a-z0-9_+#.-]+)\Z", re.I)
 _INLINE_TAGS = {
-    "a", "abbr", "b", "bdi", "bdo", "cite", "code", "del", "em", "i", "ins", "kbd",
-    "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var", "wbr", "br",
+    "a",
+    "abbr",
+    "b",
+    "bdi",
+    "bdo",
+    "cite",
+    "code",
+    "del",
+    "em",
+    "i",
+    "ins",
+    "kbd",
+    "mark",
+    "q",
+    "s",
+    "samp",
+    "small",
+    "span",
+    "strong",
+    "sub",
+    "sup",
+    "time",
+    "u",
+    "var",
+    "wbr",
+    "br",
 }
 _SKIP_TAGS = {"script", "style", "noscript", "template"}
 
@@ -303,7 +327,9 @@ def _inline_code_text(node: Tag) -> str:
 
 def _is_inline(node: Tag) -> bool:
     if node.name.lower() in _INLINE_TAGS:
-        return not any(isinstance(descendant, Tag) and _is_block_element(descendant) for descendant in node.find_all(True))
+        return not any(
+            isinstance(descendant, Tag) and _is_block_element(descendant) for descendant in node.find_all(True)
+        )
     return False
 
 
@@ -350,7 +376,9 @@ def _trim_content(content: list[Any]) -> list[Any]:
 def _attributes(node: Tag) -> dict[str, Any]:
     result = {}
     for name, value in node.attrs.items():
-        result[str(name)] = [str(item) for item in value] if isinstance(value, (tuple, list)) else ("" if value is None else str(value))
+        result[str(name)] = (
+            [str(item) for item in value] if isinstance(value, (tuple, list)) else ("" if value is None else str(value))
+        )
     return result
 
 

@@ -102,11 +102,7 @@ def _is_transparent_flow_wrapper(block: Mapping[str, Any]) -> bool:
 def _flow_narrative_count(content: Any) -> int:
     if not isinstance(content, (list, tuple)):
         return 0
-    return sum(
-        _narrative_flow_count(child)
-        for child in content
-        if isinstance(child, Mapping)
-    )
+    return sum(_narrative_flow_count(child) for child in content if isinstance(child, Mapping))
 
 
 def _narrative_flow_count(block: Mapping[str, Any]) -> int:

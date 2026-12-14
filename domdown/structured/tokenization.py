@@ -18,9 +18,7 @@ def add_token_counts(
     tokenizer_name: str | None = None,
 ) -> None:
     """Attach optional tokenizer metadata and a compact ID-to-count index."""
-    counter, name, implementation, implementation_version = _resolve_tokenizer(
-        tokenizer, tokenizer_name
-    )
+    counter, name, implementation, implementation_version = _resolve_tokenizer(tokenizer, tokenizer_name)
     counts: dict[str, int] = {}
 
     # Counts for addressable semantic blocks, including parent containers.
@@ -93,9 +91,7 @@ def _resolve_tokenizer(tokenizer: Tokenizer, tokenizer_name: str | None):
             try:
                 value = len(list(result))
             except TypeError as exc:
-                raise TypeError(
-                    "custom tokenizer must return a token sequence or non-negative integer"
-                ) from exc
+                raise TypeError("custom tokenizer must return a token sequence or non-negative integer") from exc
         if value < 0:
             raise ValueError("custom tokenizer returned a negative token count")
         return value
@@ -125,9 +121,9 @@ def _block_text(block: Mapping[str, Any]) -> str:
                 for cell in row.get("cells", ()):
                     if not isinstance(cell, Mapping):
                         continue
-                    values.append("\n\n".join(
-                        text for text in (_text_value(child) for child in cell.get("blocks", ())) if text
-                    ))
+                    values.append(
+                        "\n\n".join(text for text in (_text_value(child) for child in cell.get("blocks", ())) if text)
+                    )
                 rows.append("\t".join(values))
         caption = _text_value(block.get("caption"))
         if caption:

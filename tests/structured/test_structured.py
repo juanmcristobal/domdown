@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+
 from domdown import DomdownOptions, ExtractionCriteria, HtmlToMarkdownPipeline
 from domdown.structured import SCHEMA_VERSION, html_to_json, iter_logical_blocks, logical_text
 
@@ -68,11 +69,24 @@ def test_html_to_json_uses_prepared_metadata_urls_and_ordered_blocks(monkeypatch
     assert result["metadata"]["canonical_url"] == "https://example.test/story"
     blocks = result["blocks"]
     assert [block["type"] for block in blocks] == [
-        "heading", "text", "text", "text", "text", "preformatted", "list", "table", "quote", "image", "caption", "unknown"
+        "heading",
+        "text",
+        "text",
+        "text",
+        "text",
+        "preformatted",
+        "list",
+        "table",
+        "quote",
+        "image",
+        "caption",
+        "unknown",
     ]
     text_block = blocks[1]
     assert {part.get("type") for part in text_block["content"] if isinstance(part, dict)} == {
-        "strong", "link", "inline_code"
+        "strong",
+        "link",
+        "inline_code",
     }
     link = next(part for part in text_block["content"] if isinstance(part, dict) and part.get("type") == "link")
     assert link["href"] == "https://example.test/guide"
@@ -100,7 +114,7 @@ def test_preformatted_text_is_exact_from_prepared_dom() -> None:
 
 def test_logical_text_keeps_inline_order_and_structure() -> None:
     result = html_to_json(
-        '<article><p>The application uses <strong>HTTP</strong>. It loads '
+        "<article><p>The application uses <strong>HTTP</strong>. It loads "
         '<code>example.dll</code> from <a href="/guide">the guide</a>.</p></article>'
     )
     blocks = list(iter_logical_blocks(result))
@@ -113,8 +127,7 @@ def test_logical_text_keeps_inline_order_and_structure() -> None:
 
 def test_logical_text_preserves_spaces_at_inline_boundaries() -> None:
     result = html_to_json(
-        '<article><p><strong>One </strong><a href="/two">two </a>'
-        '<code>three </code><em>four</em>.</p></article>'
+        '<article><p><strong>One </strong><a href="/two">two </a>' "<code>three </code><em>four</em>.</p></article>"
     )
     block = next(iter_logical_blocks(result))
     assert block.text == "One two three four."
@@ -211,10 +224,12 @@ def test_preformatted_adapter_output_and_embedded_links_are_preserved() -> None:
     </body></html>
     """
     github_result = html_to_json(github_html)
-    assert github_result["blocks"] == [{
-        "type": "preformatted",
-        "text": "def f():\n    return 1",
-    }]
+    assert github_result["blocks"] == [
+        {
+            "type": "preformatted",
+            "text": "def f():\n    return 1",
+        }
+    ]
 
     linked_pre = html_to_json("<article><pre><code>&lt;x&gt; <a href='/ref'>ref</a>\n  indented</code></pre></article>")
     pre = linked_pre["blocks"][0]
@@ -223,9 +238,7 @@ def test_preformatted_adapter_output_and_embedded_links_are_preserved() -> None:
 
 
 def test_inline_code_preserves_single_and_consecutive_hard_breaks() -> None:
-    result = html_to_json(
-        "<article><p>Run <code>first<br><br><span>second</span></code> now.</p></article>"
-    )
+    result = html_to_json("<article><p>Run <code>first<br><br><span>second</span></code> now.</p></article>")
     paragraph = next(iter_logical_blocks(result))
     code = next(part for part in paragraph.block["content"] if isinstance(part, dict))
     assert code == {"type": "inline_code", "text": "first\n\nsecond"}
@@ -242,9 +255,7 @@ def test_code_kbd_and_samp_preserve_nested_breaks_and_edge_whitespace() -> None:
     paragraph, pre = result["blocks"]
     inline_code = [item for item in paragraph["content"] if isinstance(item, dict)]
 
-    assert [item["text"] for item in inline_code] == [
-        "  first\nsecond ", "key\ncombo", "out\nput"
-    ]
+    assert [item["text"] for item in inline_code] == ["  first\nsecond ", "key\ncombo", "out\nput"]
     assert logical_text(paragraph) == "  first\nsecond  | key\ncombo | out\nput"
     assert pre["text"] == "  fixed\n    indent\n"
 
@@ -273,9 +284,7 @@ def test_story_title_h1_survives_cleaning_without_synthesis() -> None:
         "<p>First paragraph.</p></article></main></body></html>"
     )
     headings = [
-        logical_text(block)
-        for block in result["blocks"]
-        if block.get("type") == "heading" and block.get("level") == 1
+        logical_text(block) for block in result["blocks"] if block.get("type") == "heading" and block.get("level") == 1
     ]
     assert headings == ["Source article title"]
 
@@ -339,7 +348,9 @@ def test_block_order_and_text_ownership_match_prepared_dom() -> None:
 
 
 def test_unknown_wrappers_preserve_nested_pre_blocks() -> None:
-    result = html_to_json("<article><details data-kind='example'><summary>Read more</summary><pre>x\n  y</pre></details></article>")
+    result = html_to_json(
+        "<article><details data-kind='example'><summary>Read more</summary><pre>x\n  y</pre></details></article>"
+    )
     unknown = result["blocks"][0]
     assert unknown["type"] == "unknown"
     assert unknown["attributes"]["data-kind"] == "example"
@@ -361,22 +372,29 @@ def test_transparent_attributed_span_projects_only_flow_blocks_in_order() -> Non
     blocks = list(iter_logical_blocks(result))
 
     assert [block.type for block in blocks] == [
-        "text", "text", "text", "table", "list", "preformatted", "unknown", "unknown"
+        "text",
+        "text",
+        "text",
+        "table",
+        "list",
+        "preformatted",
+        "unknown",
+        "unknown",
     ]
     assert [block.text for block in blocks] == [
-        "First paragraph.", "Nested paragraph.", "Second nested paragraph.",
-        None, None, "  fixed\n", None, None
+        "First paragraph.",
+        "Nested paragraph.",
+        "Second nested paragraph.",
+        None,
+        None,
+        "  fixed\n",
+        None,
+        None,
     ]
     assert [block.index for block in blocks] == list(range(len(blocks)))
-    assert blocks[0].wrappers[0]["attributes"] == {
-        "class": ["cms"], "data-section": "story"
-    }
-    assert [wrapper.get("attributes", {}).get("class") for wrapper in blocks[1].wrappers] == [
-        ["cms"], ["nested"]
-    ]
-    assert [wrapper.get("attributes", {}).get("class") for wrapper in blocks[2].wrappers] == [
-        ["cms"], ["nested"]
-    ]
+    assert blocks[0].wrappers[0]["attributes"] == {"class": ["cms"], "data-section": "story"}
+    assert [wrapper.get("attributes", {}).get("class") for wrapper in blocks[1].wrappers] == [["cms"], ["nested"]]
+    assert [wrapper.get("attributes", {}).get("class") for wrapper in blocks[2].wrappers] == [["cms"], ["nested"]]
     assert blocks[-2].block["tag"] == "math"
     assert blocks[-1].block["tag"] == "custom-wrap"
     assert "Do not expose this descendant." in json.dumps(blocks[-1].block)
@@ -385,12 +403,14 @@ def test_transparent_attributed_span_projects_only_flow_blocks_in_order() -> Non
 
 def test_single_text_block_in_attributed_span_stays_atomic() -> None:
     document = {
-        "blocks": [{
-            "type": "unknown",
-            "tag": "span",
-            "attributes": {"class": ["byline"]},
-            "content": [{"type": "text", "content": ["Author name"]}],
-        }]
+        "blocks": [
+            {
+                "type": "unknown",
+                "tag": "span",
+                "attributes": {"class": ["byline"]},
+                "content": [{"type": "text", "content": ["Author name"]}],
+            }
+        ]
     }
     blocks = list(iter_logical_blocks(document))
     assert len(blocks) == 1
@@ -402,17 +422,9 @@ def test_single_text_block_in_attributed_span_stays_atomic() -> None:
 def test_transparent_cms_wrappers_expose_nested_paragraphs_once() -> None:
     paragraphs = [f"Editorial paragraph {index:02}." for index in range(1, 56)]
     body = "".join(f"<p>{text}</p>" for text in paragraphs)
-    result = html_to_json(
-        f'<article><span class="wysiwyg-parsed-content">{body}</span></article>'
-    )
-    wrapper = next(
-        block for block in result["blocks"]
-        if block.get("type") == "unknown" and block.get("tag") == "span"
-    )
-    expected_blocks = [
-        child for child in wrapper["content"]
-        if isinstance(child, dict) and child.get("type") == "text"
-    ]
+    result = html_to_json(f'<article><span class="wysiwyg-parsed-content">{body}</span></article>')
+    wrapper = next(block for block in result["blocks"] if block.get("type") == "unknown" and block.get("tag") == "span")
+    expected_blocks = [child for child in wrapper["content"] if isinstance(child, dict) and child.get("type") == "text"]
     logical = list(iter_logical_blocks(result))
     narrative = [block for block in logical if block.is_narrative]
 
@@ -421,9 +433,7 @@ def test_transparent_cms_wrappers_expose_nested_paragraphs_once() -> None:
     assert [block.block for block in narrative] == expected_blocks
     assert [block.text for block in narrative] == paragraphs
     assert all(block.wrappers[0] is wrapper for block in narrative)
-    assert not any(
-        block.type == "unknown" and block.block is wrapper for block in logical
-    )
+    assert not any(block.type == "unknown" and block.block is wrapper for block in logical)
     assert len({id(block.block) for block in narrative}) == len(paragraphs)
 
 
@@ -439,4 +449,3 @@ def test_markdown_pipeline_remains_available_after_shared_prepare_refactor() -> 
     result = HtmlToMarkdownPipeline(DomdownOptions(emit_frontmatter=False)).run(_sample_html())
     assert "```python" in (result.document or "")
     assert "https://example.test/guide" in (result.document or "")
-

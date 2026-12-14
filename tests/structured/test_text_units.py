@@ -24,21 +24,139 @@ def _document():
         "format": "semantic",
         "metadata": {"title": "T"},
         "blocks": [
-            {"type": "heading", "id": "b1", "position": 1, "text": "Section", "section_id": None, "role": "context", "hash": "h1"},
-            {"type": "paragraph", "id": "b2", "position": 2, "text": "Intro text.", "section_id": "b1", "role": "narrative", "hash": "h2"},
             {
-                "type": "list", "id": "b3", "position": 3, "section_id": "b1", "role": "complement", "hash": "h3",
+                "type": "heading",
+                "id": "b1",
+                "position": 1,
+                "text": "Section",
+                "section_id": None,
+                "role": "context",
+                "hash": "h1",
+            },
+            {
+                "type": "paragraph",
+                "id": "b2",
+                "position": 2,
+                "text": "Intro text.",
+                "section_id": "b1",
+                "role": "narrative",
+                "hash": "h2",
+            },
+            {
+                "type": "list",
+                "id": "b3",
+                "position": 3,
+                "section_id": "b1",
+                "role": "complement",
+                "hash": "h3",
                 "items": [
-                    {"type": "list_item", "id": "b3.i1", "position": 1, "parent_block_id": "b3", "section_id": "b1", "role": "complement", "text": "Impact finding.", "hash": "h31"},
-                    {"type": "list_item", "id": "b3.i2", "position": 2, "parent_block_id": "b3", "section_id": "b1", "blocks": [{"type": "paragraph", "id": "b3.i2.b1", "position": 1, "parent_block_id": "b3.i2", "section_id": "b1", "text": "Nested text.", "hash": "h32"}, {"type": "list", "id": "b3.i2.b2", "position": 2, "parent_block_id": "b3.i2", "section_id": "b1", "items": [{"type": "list_item", "id": "b3.i2.b2.i1", "position": 1, "parent_block_id": "b3.i2.b2", "text": "Nested child.", "hash": "h321"}]}]},
+                    {
+                        "type": "list_item",
+                        "id": "b3.i1",
+                        "position": 1,
+                        "parent_block_id": "b3",
+                        "section_id": "b1",
+                        "role": "complement",
+                        "text": "Impact finding.",
+                        "hash": "h31",
+                    },
+                    {
+                        "type": "list_item",
+                        "id": "b3.i2",
+                        "position": 2,
+                        "parent_block_id": "b3",
+                        "section_id": "b1",
+                        "blocks": [
+                            {
+                                "type": "paragraph",
+                                "id": "b3.i2.b1",
+                                "position": 1,
+                                "parent_block_id": "b3.i2",
+                                "section_id": "b1",
+                                "text": "Nested text.",
+                                "hash": "h32",
+                            },
+                            {
+                                "type": "list",
+                                "id": "b3.i2.b2",
+                                "position": 2,
+                                "parent_block_id": "b3.i2",
+                                "section_id": "b1",
+                                "items": [
+                                    {
+                                        "type": "list_item",
+                                        "id": "b3.i2.b2.i1",
+                                        "position": 1,
+                                        "parent_block_id": "b3.i2.b2",
+                                        "text": "Nested child.",
+                                        "hash": "h321",
+                                    }
+                                ],
+                            },
+                        ],
+                    },
                 ],
             },
-            {"type": "table", "variant": "simple", "id": "b4", "position": 4, "section_id": "b1", "role": "complement", "hash": "h4", "headers": ["Name", "Value"], "rows": [["alpha", "1"]]},
-            {"type": "image", "id": "b5", "position": 5, "section_id": "b1", "role": "complement", "hash": "h5", "src": "https://example.test/a.png", "alt": "Diagram description", "title": "Long description"},
-            {"type": "image", "id": "b6", "position": 6, "section_id": "b1", "role": "complement", "hash": "h6", "alt": "Same", "title": "Same"},
-            {"type": "quote", "id": "b7", "position": 7, "section_id": "b1", "role": "complement", "hash": "h7", "text": "Quoted evidence."},
-            {"type": "code", "id": "b8", "position": 8, "section_id": "b1", "role": "complement", "hash": "h8", "text": "print(1)"},
-            {"type": "unknown", "id": "b9", "position": 9, "section_id": "b1", "role": "unknown", "hash": "h9", "tag": "div", "content": [{"type": "paragraph", "text": "Recovered unknown text."}]},
+            {
+                "type": "table",
+                "variant": "simple",
+                "id": "b4",
+                "position": 4,
+                "section_id": "b1",
+                "role": "complement",
+                "hash": "h4",
+                "headers": ["Name", "Value"],
+                "rows": [["alpha", "1"]],
+            },
+            {
+                "type": "image",
+                "id": "b5",
+                "position": 5,
+                "section_id": "b1",
+                "role": "complement",
+                "hash": "h5",
+                "src": "https://example.test/a.png",
+                "alt": "Diagram description",
+                "title": "Long description",
+            },
+            {
+                "type": "image",
+                "id": "b6",
+                "position": 6,
+                "section_id": "b1",
+                "role": "complement",
+                "hash": "h6",
+                "alt": "Same",
+                "title": "Same",
+            },
+            {
+                "type": "quote",
+                "id": "b7",
+                "position": 7,
+                "section_id": "b1",
+                "role": "complement",
+                "hash": "h7",
+                "text": "Quoted evidence.",
+            },
+            {
+                "type": "code",
+                "id": "b8",
+                "position": 8,
+                "section_id": "b1",
+                "role": "complement",
+                "hash": "h8",
+                "text": "print(1)",
+            },
+            {
+                "type": "unknown",
+                "id": "b9",
+                "position": 9,
+                "section_id": "b1",
+                "role": "unknown",
+                "hash": "h9",
+                "tag": "div",
+                "content": [{"type": "paragraph", "text": "Recovered unknown text."}],
+            },
         ],
     }
 
@@ -95,9 +213,17 @@ def test_filters_distinguish_unit_type_from_containing_block_type():
 
 def test_link_record_without_persisted_id_gets_a_deterministic_derived_id():
     document = structured_to_semantic_json(
-        {"blocks": [{"type": "code", "text": "Download report", "links": [
-            {"text": "report", "href": "https://example.test/report"},
-        ]}]},
+        {
+            "blocks": [
+                {
+                    "type": "code",
+                    "text": "Download report",
+                    "links": [
+                        {"text": "report", "href": "https://example.test/report"},
+                    ],
+                }
+            ]
+        },
         segment_sentences=False,
         tokenizer=lambda value: value.split(),
         tokenizer_name="words-v1",
@@ -114,17 +240,29 @@ def test_link_record_without_persisted_id_gets_a_deterministic_derived_id():
 
 def test_link_inside_atomic_unknown_drops_unresolvable_nested_sentence_reference():
     document = {
-        "blocks": [{
-            "type": "unknown", "id": "b1", "tag": "turbo-frame",
-            "content": [{
-                "type": "paragraph", "id": "b1.b1", "text": "Read report.",
-                "sentences": [{"id": "b1.b1.s1", "text": "Read report.", "hash": "h"}],
-                "links": [{
-                    "id": "b1.b1.l1", "text": "report", "href": "https://example.test/report",
-                    "sentence_id": "b1.b1.s1",
-                }],
-            }],
-        }],
+        "blocks": [
+            {
+                "type": "unknown",
+                "id": "b1",
+                "tag": "turbo-frame",
+                "content": [
+                    {
+                        "type": "paragraph",
+                        "id": "b1.b1",
+                        "text": "Read report.",
+                        "sentences": [{"id": "b1.b1.s1", "text": "Read report.", "hash": "h"}],
+                        "links": [
+                            {
+                                "id": "b1.b1.l1",
+                                "text": "report",
+                                "href": "https://example.test/report",
+                                "sentence_id": "b1.b1.s1",
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
     }
 
     link = next(iter_links(document))
@@ -145,7 +283,10 @@ def test_tokenizer_is_optional_and_token_counts_do_not_change_content_identity()
         return text.split()
 
     counted = structured_to_semantic_json(
-        source, segment_sentences=False, document_id="stable", tokenizer=word_tokens,
+        source,
+        segment_sentences=False,
+        document_id="stable",
+        tokenizer=word_tokens,
         tokenizer_name="test-whitespace-v1",
     )
     assert counted["document_hash"] == no_counts["document_hash"]
@@ -174,7 +315,13 @@ def test_tokenizer_validation_and_filter_bounds():
 
 def test_inclusive_bounds_and_budget_skip_oversized_units():
     document = structured_to_semantic_json(
-        {"blocks": [{"type": "heading", "content": ["a"]}, {"type": "text", "content": ["one two"]}, {"type": "text", "content": ["z"]}]},
+        {
+            "blocks": [
+                {"type": "heading", "content": ["a"]},
+                {"type": "text", "content": ["one two"]},
+                {"type": "text", "content": ["z"]},
+            ]
+        },
         segment_sentences=False,
         document_id="budget",
         tokenizer=lambda text: text.split(),
@@ -225,10 +372,15 @@ def test_html_api_accepts_optional_tiktoken_encoding_when_installed():
 
 def test_table_block_token_count_includes_caption_once():
     document = {
-        "blocks": [{
-            "type": "table", "id": "b1", "caption": "Table caption",
-            "headers": ["Name"], "rows": [["Example"]],
-        }]
+        "blocks": [
+            {
+                "type": "table",
+                "id": "b1",
+                "caption": "Table caption",
+                "headers": ["Name"],
+                "rows": [["Example"]],
+            }
+        ]
     }
     add_token_counts(document, lambda text: text.split(), tokenizer_name="words-v1")
     assert document["token_counts"]["b1"] == 4
@@ -240,15 +392,30 @@ def test_non_paragraph_prose_units_receive_addressable_sentence_views():
     source = {
         "metadata": {"language": "en"},
         "blocks": [
-            {"type": "list", "ordered": False, "items": [
-                {"blocks": [{"type": "text", "content": ["First finding. Second finding."]}]},
-                {"blocks": [{"type": "list", "ordered": True, "items": [
-                    {"blocks": [{"type": "text", "content": ["Nested one. Nested two."]}]}
-                ]}]},
-            ]},
+            {
+                "type": "list",
+                "ordered": False,
+                "items": [
+                    {"blocks": [{"type": "text", "content": ["First finding. Second finding."]}]},
+                    {
+                        "blocks": [
+                            {
+                                "type": "list",
+                                "ordered": True,
+                                "items": [{"blocks": [{"type": "text", "content": ["Nested one. Nested two."]}]}],
+                            }
+                        ]
+                    },
+                ],
+            },
             {"type": "quote", "blocks": [{"type": "text", "content": ["Quoted first. Quoted second."]}]},
             {"type": "caption", "content": ["Caption first. Caption second."]},
-            {"type": "image", "src": "/diagram.png", "alt": "Diagram first. Diagram second.", "title": "Title first. Title second."},
+            {
+                "type": "image",
+                "src": "/diagram.png",
+                "alt": "Diagram first. Diagram second.",
+                "title": "Title first. Title second.",
+            },
             {"type": "preformatted", "text": "First. Second.\n"},
         ],
     }
@@ -256,12 +423,23 @@ def test_non_paragraph_prose_units_receive_addressable_sentence_views():
     units = list(iter_text_units(segmented, granularity="sentence"))
     sentences = [unit for unit in units if unit["type"] == "sentence"]
     assert [unit["id"] for unit in sentences] == [
-        "b1.i1.s1", "b1.i1.s2", "b1.i2.b1.i1.s1", "b1.i2.b1.i1.s2",
-        "b2.s1", "b2.s2", "b3.s1", "b3.s2", "b4.alt.s1", "b4.alt.s2",
-        "b4.title.s1", "b4.title.s2",
+        "b1.i1.s1",
+        "b1.i1.s2",
+        "b1.i2.b1.i1.s1",
+        "b1.i2.b1.i1.s2",
+        "b2.s1",
+        "b2.s2",
+        "b3.s1",
+        "b3.s2",
+        "b4.alt.s1",
+        "b4.alt.s2",
+        "b4.title.s1",
+        "b4.title.s2",
     ]
     assert all(unit["segmented"] for unit in sentences)
-    assert all(unit["source_type"] in {"list_item", "quote", "caption", "image_alt", "image_title"} for unit in sentences)
+    assert all(
+        unit["source_type"] in {"list_item", "quote", "caption", "image_alt", "image_title"} for unit in sentences
+    )
     assert not any(unit["type"] == "sentence" and unit["text"].startswith("First. Second.") for unit in units)
     assert segmented["blocks"][-1]["type"] == "preformatted"
     assert segmented["blocks"][-1]["text"] == "First. Second.\n"
@@ -273,10 +451,17 @@ def test_non_paragraph_prose_units_receive_addressable_sentence_views():
 @pytest.mark.skipif(importlib.util.find_spec("sentencex") is None, reason="SentenceX optional extra is not installed")
 def test_sentence_granularity_keeps_technical_fragments_unsegmented():
     document = structured_to_semantic_json(
-        {"blocks": [{"type": "list", "items": [
-            {"blocks": [{"type": "text", "content": ["CVE-2024-1234"]}]},
-            {"blocks": [{"type": "text", "content": ["Version 1.2.3"]}]},
-        ]}]}
+        {
+            "blocks": [
+                {
+                    "type": "list",
+                    "items": [
+                        {"blocks": [{"type": "text", "content": ["CVE-2024-1234"]}]},
+                        {"blocks": [{"type": "text", "content": ["Version 1.2.3"]}]},
+                    ],
+                }
+            ]
+        }
     )
     units = list(iter_text_units(document, granularity="sentence"))
     assert [(unit["type"], unit["segmented"], unit["text"]) for unit in units] == [
@@ -287,21 +472,89 @@ def test_sentence_granularity_keeps_technical_fragments_unsegmented():
 
 @pytest.mark.skipif(importlib.util.find_spec("sentencex") is None, reason="SentenceX optional extra is not installed")
 def test_inline_links_are_addressable_in_paragraph_list_quote_and_table():
-    source = {"metadata": {"language": "en"}, "blocks": [
-        {"type": "text", "content": ["See ", {"type": "link", "href": "https://example.test/a", "content": ["report"]}, ". Next sentence."]},
-        {"type": "list", "items": [{"blocks": [{"type": "text", "content": ["Read ", {"type": "link", "href": "https://example.test/b", "content": ["guide"]}, ". Then act."]}]}]},
-        {"type": "quote", "blocks": [{"type": "text", "content": ["Quoted ", {"type": "link", "href": "https://example.test/c", "content": ["source"]}, "."]}]},
-        {"type": "table", "rows": [{"cells": [{"header": False, "blocks": [{"type": "text", "content": [{"type": "link", "href": "https://example.test/d", "content": ["cell link"]}]}]}]}]},
-        {"type": "image", "src": "/thumb.png", "alt": "Report", "link_href": "https://example.test/e"},
-        {"type": "text", "content": [{"type": "link", "href": "https://example.test/f", "content": ["First linked sentence. Second linked sentence."]}]},
-    ]}
-    document = structured_to_semantic_json(
-        source, tokenizer=lambda value: value.split(), tokenizer_name="words-v1"
-    )
+    source = {
+        "metadata": {"language": "en"},
+        "blocks": [
+            {
+                "type": "text",
+                "content": [
+                    "See ",
+                    {"type": "link", "href": "https://example.test/a", "content": ["report"]},
+                    ". Next sentence.",
+                ],
+            },
+            {
+                "type": "list",
+                "items": [
+                    {
+                        "blocks": [
+                            {
+                                "type": "text",
+                                "content": [
+                                    "Read ",
+                                    {"type": "link", "href": "https://example.test/b", "content": ["guide"]},
+                                    ". Then act.",
+                                ],
+                            }
+                        ]
+                    }
+                ],
+            },
+            {
+                "type": "quote",
+                "blocks": [
+                    {
+                        "type": "text",
+                        "content": [
+                            "Quoted ",
+                            {"type": "link", "href": "https://example.test/c", "content": ["source"]},
+                            ".",
+                        ],
+                    }
+                ],
+            },
+            {
+                "type": "table",
+                "rows": [
+                    {
+                        "cells": [
+                            {
+                                "header": False,
+                                "blocks": [
+                                    {
+                                        "type": "text",
+                                        "content": [
+                                            {"type": "link", "href": "https://example.test/d", "content": ["cell link"]}
+                                        ],
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                ],
+            },
+            {"type": "image", "src": "/thumb.png", "alt": "Report", "link_href": "https://example.test/e"},
+            {
+                "type": "text",
+                "content": [
+                    {
+                        "type": "link",
+                        "href": "https://example.test/f",
+                        "content": ["First linked sentence. Second linked sentence."],
+                    }
+                ],
+            },
+        ],
+    }
+    document = structured_to_semantic_json(source, tokenizer=lambda value: value.split(), tokenizer_name="words-v1")
     links = list(iter_links(document))
     assert [link["href"] for link in links] == [
-        "https://example.test/a", "https://example.test/b", "https://example.test/c",
-        "https://example.test/d", "https://example.test/e", "https://example.test/f",
+        "https://example.test/a",
+        "https://example.test/b",
+        "https://example.test/c",
+        "https://example.test/d",
+        "https://example.test/e",
+        "https://example.test/f",
     ]
     assert links[0]["sentence_id"] == "b1.s1"
     assert links[1]["sentence_id"] == "b2.i1.s1"
@@ -318,16 +571,17 @@ def test_inline_links_are_addressable_in_paragraph_list_quote_and_table():
 
 @pytest.mark.skipif(importlib.util.find_spec("sentencex") is None, reason="SentenceX optional extra is not installed")
 def test_segmenting_complements_does_not_change_parent_hashes_and_filters_match_source_type():
-    source = {"metadata": {"language": "en"}, "blocks": [
-        {"type": "list", "items": [{"blocks": [{"type": "text", "content": ["First item. Second item."]}]}]}
-    ]}
+    source = {
+        "metadata": {"language": "en"},
+        "blocks": [
+            {"type": "list", "items": [{"blocks": [{"type": "text", "content": ["First item. Second item."]}]}]}
+        ],
+    }
     segmented = structured_to_semantic_json(source)
     unsegmented = structured_to_semantic_json(source, segment_sentences=False)
     assert segmented["document_hash"] == unsegmented["document_hash"]
     assert segmented["blocks"][0]["items"][0]["hash"] == unsegmented["blocks"][0]["items"][0]["hash"]
-    with_tokens = structured_to_semantic_json(
-        source, tokenizer=lambda value: value.split(), tokenizer_name="words-v1"
-    )
+    with_tokens = structured_to_semantic_json(source, tokenizer=lambda value: value.split(), tokenizer_name="words-v1")
     sentence_units = list(iter_text_units(with_tokens, granularity="sentence", include={"list_item"}))
     assert [unit["id"] for unit in sentence_units] == ["b1.i1.s1", "b1.i1.s2"]
     assert all(unit["tokens"] > 0 for unit in sentence_units)

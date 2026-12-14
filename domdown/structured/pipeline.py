@@ -7,8 +7,8 @@ from typing import Any
 from .._core import DomdownOptions, ExtractionCriteria
 from .._pipeline import HtmlToMarkdownPipeline
 from .models import StructuredDocument
-from .serializer import serialize_context
 from .semantic import structured_to_semantic_json
+from .serializer import serialize_context
 from .tokenization import Tokenizer
 
 

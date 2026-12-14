@@ -5,8 +5,9 @@ import hashlib
 import importlib.util
 import json
 
-import domdown.structured.semantic as semantic_module
 import pytest
+
+import domdown.structured.semantic as semantic_module
 from domdown.structured import (
     get_block,
     get_sentence,
@@ -33,7 +34,7 @@ def _narrative_doc(html: str, *, document_id: str | None = None):
 
 @requires_sentencex
 def test_v5_ids_hashes_roles_and_document_identity_are_deterministic():
-    html = '<h1>Title</h1><p>First sentence. Second sentence.</p>'
+    html = "<h1>Title</h1><p>First sentence. Second sentence.</p>"
     first = html_to_semantic_json(f'<html lang="en">{html}</html>', document_id="article-1")
     second = html_to_semantic_json(f'<html lang="en">{html}</html>', document_id="article-1")
     assert first == second
@@ -48,9 +49,7 @@ def test_v5_ids_hashes_roles_and_document_identity_are_deterministic():
 
 
 def test_ids_are_assigned_after_filtering_and_headings_provide_section_context():
-    document = _narrative_doc(
-        '<h1>Root</h1><h3>Skipped level</h3><p>Claim text.</p>'
-    )
+    document = _narrative_doc("<h1>Root</h1><h3>Skipped level</h3><p>Claim text.</p>")
     root, subsection, paragraph = document["blocks"]
     assert [block["id"] for block in document["blocks"]] == ["b1", "b2", "b3"]
     assert subsection["parent_section_id"] == root["id"]
@@ -90,7 +89,11 @@ def test_paragraph_hash_is_segmentation_independent_and_sentence_hashes_are_exac
 def test_semantic_content_hash_distinguishes_links_with_identical_visible_text():
     def convert(url: str):
         return structured_to_semantic_json(
-            {"blocks": [{"type": "text", "content": ["See ", {"type": "link", "href": url, "content": ["report"]}, "."]}]},
+            {
+                "blocks": [
+                    {"type": "text", "content": ["See ", {"type": "link", "href": url, "content": ["report"]}, "."]}
+                ]
+            },
             segment_sentences=False,
             document_id="same-article",
         )
@@ -115,7 +118,7 @@ def test_identical_sentences_have_different_ids_and_same_text_hash():
 
 def test_nested_complementary_content_is_addressable_but_not_narrative():
     document = _narrative_doc(
-        '<h2>Section</h2><ul><li>Simple item</li><li><p>Nested paragraph.</p><ul><li>Child</li></ul></li></ul>'
+        "<h2>Section</h2><ul><li>Simple item</li><li><p>Nested paragraph.</p><ul><li>Child</li></ul></li></ul>"
     )
     list_block = document["blocks"][0]
     assert list_block["role"] == "complement"
@@ -131,7 +134,14 @@ def test_nested_complementary_content_is_addressable_but_not_narrative():
 
 def test_complex_table_children_use_row_cell_block_paths():
     document = structured_to_semantic_json(
-        {"blocks": [{"type": "table", "rows": [{"cells": [{"blocks": [{"type": "text", "content": ["cell prose"]}], "colspan": 2}]}]}]},
+        {
+            "blocks": [
+                {
+                    "type": "table",
+                    "rows": [{"cells": [{"blocks": [{"type": "text", "content": ["cell prose"]}], "colspan": 2}]}],
+                }
+            ]
+        },
         segment_sentences=False,
     )
     table = document["blocks"][0]
@@ -208,7 +218,10 @@ def test_insertion_renumbers_later_ids_but_preserves_unchanged_content_hashes():
 def test_url_identity_stays_stable_across_revisions_while_document_hash_changes():
     def convert(text):
         return structured_to_semantic_json(
-            {"metadata": {"canonical_url": "https://example.test/article"}, "blocks": [{"type": "text", "content": [text]}]},
+            {
+                "metadata": {"canonical_url": "https://example.test/article"},
+                "blocks": [{"type": "text", "content": [text]}],
+            },
             segment_sentences=False,
         )
 
@@ -235,7 +248,16 @@ def test_author_metadata_participates_in_document_revision_hash():
 def test_projection_does_not_mutate_the_high_fidelity_structured_input():
     source = {
         "metadata": {"title": "Title", "language": "en"},
-        "blocks": [{"type": "text", "content": ["A paragraph with ", {"type": "link", "href": "https://example.test", "content": ["a link"]}, "."]}],
+        "blocks": [
+            {
+                "type": "text",
+                "content": [
+                    "A paragraph with ",
+                    {"type": "link", "href": "https://example.test", "content": ["a link"]},
+                    ".",
+                ],
+            }
+        ],
     }
     before = copy.deepcopy(source)
     structured_to_semantic_json(source, segment_sentences=False)
@@ -254,15 +276,18 @@ def test_empty_document_serializes_and_ids_are_unique_with_json_roundtrip():
     encoded = json.dumps(document, sort_keys=True)
     assert json.loads(encoded) == document
     assert document["blocks"] == []
-    assert document["document_hash"] == hashlib.sha256(
-        json.dumps(
-            {"hashing_version": 1, "metadata": {"language": "en"}, "blocks": []},
-            sort_keys=True,
-            separators=(",", ":"),
-            ensure_ascii=False,
-            allow_nan=False,
-        ).encode("utf-8")
-    ).hexdigest()
+    assert (
+        document["document_hash"]
+        == hashlib.sha256(
+            json.dumps(
+                {"hashing_version": 1, "metadata": {"language": "en"}, "blocks": []},
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+                allow_nan=False,
+            ).encode("utf-8")
+        ).hexdigest()
+    )
 
 
 def test_reading_time_capsule_is_complementary_and_not_sent_to_sentencex(monkeypatch):
@@ -276,10 +301,10 @@ def test_reading_time_capsule_is_complementary_and_not_sent_to_sentencex(monkeyp
     monkeypatch.setattr(semantic_module, "sentence_ranges", fake_ranges)
     html = (
         '<html lang="en"><body><main><article>'
-        '<p><span>14 min read</span><span>'
+        "<p><span>14 min read</span><span>"
         '<a href="/topic">Topic</a></span></p>'
-        '<p>Article body.</p>'
-        '</article></main></body></html>'
+        "<p>Article body.</p>"
+        "</article></main></body></html>"
     )
     document = html_to_semantic_json(html, segment_sentences=True)
     metadata, narrative = document["blocks"]

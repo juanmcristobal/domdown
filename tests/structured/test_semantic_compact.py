@@ -1,17 +1,15 @@
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
 from pathlib import Path
-import copy
 
 import pytest
 
-from domdown.structured import (
-    html_to_json,
-    html_to_semantic_json as _html_to_semantic_json,
-    structured_to_semantic_json as _structured_to_semantic_json,
-)
+from domdown.structured import html_to_json
+from domdown.structured import html_to_semantic_json as _html_to_semantic_json
+from domdown.structured import structured_to_semantic_json as _structured_to_semantic_json
 
 
 def _strip_addressing(value):
@@ -21,9 +19,18 @@ def _strip_addressing(value):
     if not isinstance(value, dict):
         return value
     addressing = {
-        "id", "position", "role", "section_id", "parent_section_id",
-        "parent_block_id", "hash", "content_hash", "document_id",
-        "document_hash", "hashing_version", "identity_strategy",
+        "id",
+        "position",
+        "role",
+        "section_id",
+        "parent_section_id",
+        "parent_block_id",
+        "hash",
+        "content_hash",
+        "document_id",
+        "document_hash",
+        "hashing_version",
+        "identity_strategy",
     }
     if value.get("type") == "list_item":
         if "blocks" in value:
@@ -38,8 +45,7 @@ def _strip_addressing(value):
     }
     if value.get("type") == "paragraph" and isinstance(value.get("sentences"), list):
         result["sentences"] = [
-            sentence["text"] if isinstance(sentence, dict) else sentence
-            for sentence in value["sentences"]
+            sentence["text"] if isinstance(sentence, dict) else sentence for sentence in value["sentences"]
         ]
     return result
 
@@ -52,6 +58,7 @@ def html_to_semantic_json(*args, **kwargs):
 def structured_to_semantic_json(*args, **kwargs):
     result = _structured_to_semantic_json(*args, **kwargs)
     return result if result.get("schema_version") == 1 else _strip_addressing(result)
+
 
 requires_sentencex = pytest.mark.skipif(
     importlib.util.find_spec("sentencex") is None,
@@ -70,14 +77,13 @@ def test_default_semantic_schema_has_explicit_renderable_sentences_and_inline_ma
     assert paragraph["type"] == "paragraph"
     assert "text" not in paragraph and paragraph["id"] == "b1"
     assert [sentence["text"] for sentence in paragraph["sentences"]] == [
-        "The **malware uses** `HTTP`.", "Read [the report](https://example.com)."
+        "The **malware uses** `HTTP`.",
+        "Read [the report](https://example.com).",
     ]
 
 
 def test_non_segmenting_mode_uses_text_for_unsegmented_paragraph():
-    result = html_to_semantic_json(
-        "<p>First line<br>second line without punctuation</p>", segment_sentences=False
-    )
+    result = html_to_semantic_json("<p>First line<br>second line without punctuation</p>", segment_sentences=False)
     assert result["blocks"] == [
         {
             "type": "paragraph",
@@ -93,9 +99,7 @@ def test_unsegmented_nested_atomic_paragraph_uses_text_not_sentences():
                 {
                     "type": "list",
                     "ordered": False,
-                    "items": [
-                        {"blocks": [{"type": "text", "content": ["One. Two. Three."]}]}
-                    ],
+                    "items": [{"blocks": [{"type": "text", "content": ["One. Two. Three."]}]}],
                 }
             ]
         },
@@ -126,9 +130,7 @@ def test_segmentation_alignment_failure_returns_text_and_warning(monkeypatch):
 
 @requires_sentencex
 def test_formatting_spanning_sentence_boundaries_is_closed_per_sentence():
-    result = html_to_semantic_json(
-        '<html lang="en"><p><strong>First sentence. Second sentence.</strong></p></html>'
-    )
+    result = html_to_semantic_json('<html lang="en"><p><strong>First sentence. Second sentence.</strong></p></html>')
     assert result["blocks"][0]["sentences"] == [
         "**First sentence.**",
         "**Second sentence.**",
@@ -156,8 +158,7 @@ def test_detailed_semantic_v1_keeps_legacy_quote_boundary_policy():
 @requires_sentencex
 def test_single_sentence_quote_stays_whole_and_technical_quotes_are_protected():
     result = html_to_semantic_json(
-        '<html lang="en"><p>He said “Stop now.” Then left.</p>'
-        '<p>Run <code>call("a.b")</code>. Then exit.</p></html>'
+        '<html lang="en"><p>He said “Stop now.” Then left.</p>' '<p>Run <code>call("a.b")</code>. Then exit.</p></html>'
     )
     assert result["blocks"][0]["sentences"] == [
         "He said “Stop now.”",
@@ -179,9 +180,7 @@ def test_linked_inline_code_keeps_both_the_code_mark_and_destination():
 
 @requires_sentencex
 def test_link_nested_inside_inline_code_keeps_its_destination():
-    result = html_to_semantic_json(
-        '<html lang="en"><p>Contact <code><a href="/email">email</a></code>.</p></html>'
-    )
+    result = html_to_semantic_json('<html lang="en"><p>Contact <code><a href="/email">email</a></code>.</p></html>')
     assert result["blocks"][0]["sentences"] == ["Contact [`email`](/email)."]
 
 
@@ -196,9 +195,7 @@ def test_styled_monospace_span_does_not_hide_nested_link_destination():
                         {
                             "type": "unknown",
                             "tag": "span",
-                            "attributes": {
-                                "style": "font-family: 'courier new', courier, monospace;"
-                            },
+                            "attributes": {"style": "font-family: 'courier new', courier, monospace;"},
                             "content": [
                                 {
                                     "type": "link",
@@ -214,20 +211,13 @@ def test_styled_monospace_span_does_not_hide_nested_link_destination():
         },
         segment_sentences=False,
     )
-    assert (
-        result["blocks"][0]["text"]
-        == "Check [`example.dll`](https://example.com/file)."
-    )
+    assert result["blocks"][0]["text"] == "Check [`example.dll`](https://example.com/file)."
 
 
 @requires_sentencex
 def test_literal_strikethrough_markers_are_escaped_in_plain_text():
-    result = html_to_semantic_json(
-        '<html lang="en"><p>The literal ~~marker~~ must remain text.</p></html>'
-    )
-    assert result["blocks"][0]["sentences"] == [
-        r"The literal \~\~marker\~\~ must remain text."
-    ]
+    result = html_to_semantic_json('<html lang="en"><p>The literal ~~marker~~ must remain text.</p></html>')
+    assert result["blocks"][0]["sentences"] == [r"The literal \~\~marker\~\~ must remain text."]
 
 
 def _walk_mappings_for_test(value):
@@ -266,31 +256,17 @@ def test_presentation_wrappers_are_transparent_and_photo_credit_attaches_to_imag
     image = next(block for block in semantic["blocks"] if block["type"] == "image")
     assert image["credit"] == "Source: Peter Hansen via Getty Images"
     paragraphs = [block for block in semantic["blocks"] if block["type"] == "paragraph"]
-    assert not any(
-        "Source: Peter Hansen" in sentence
-        for block in paragraphs
-        for sentence in block["sentences"]
-    )
+    assert not any("Source: Peter Hansen" in sentence for block in paragraphs for sentence in block["sentences"])
     assert any(
         sentence == "Recent numbers back up his observations."
         for block in paragraphs
         for sentence in block["sentences"]
     )
-    assert any(
-        sentence == "Worthless Now, Priceless Later"
-        for block in paragraphs
-        for sentence in block["sentences"]
-    )
+    assert any(sentence == "Worthless Now, Priceless Later" for block in paragraphs for sentence in block["sentences"])
     assert not any(
-        "<span" in sentence or "data-testid" in sentence
-        for block in paragraphs
-        for sentence in block["sentences"]
+        "<span" in sentence or "data-testid" in sentence for block in paragraphs for sentence in block["sentences"]
     )
-    assert not any(
-        "<span" in block.get("text", "")
-        for block in semantic["blocks"]
-        if block["type"] == "heading"
-    )
+    assert not any("<span" in block.get("text", "") for block in semantic["blocks"] if block["type"] == "heading")
 
 
 @requires_sentencex
@@ -299,38 +275,77 @@ def test_structural_interface_components_are_excluded_but_editorial_content_rema
         "metadata": {"language": "en"},
         "blocks": [
             {"type": "heading", "level": 1, "content": ["Resent email phishing bypass"]},
-            {"type": "unknown", "tag": "span", "attributes": {"class": ["duration"]},
-             "content": [{"type": "image", "alt": "Clock Icon"}, "10 min read"]},
-            {"type": "text", "content": [{"type": "unknown", "tag": "span",
-             "attributes": {"class": ["ab-title__pre"]}, "content": ["Related Products"]}]},
-            {"type": "unknown", "tag": "a", "attributes": {"class": ["l-linkcard"], "href": "/products/mail"},
-             "content": ["Email security product"]},
-            {"type": "table", "rows": [{"cells": [
-                {"blocks": [{"type": "text", "content": [{"type": "strong", "content": ["Related Unit 42 Topics"]}]}]},
-                {"blocks": []},
-            ]}]},
+            {
+                "type": "unknown",
+                "tag": "span",
+                "attributes": {"class": ["duration"]},
+                "content": [{"type": "image", "alt": "Clock Icon"}, "10 min read"],
+            },
+            {
+                "type": "text",
+                "content": [
+                    {
+                        "type": "unknown",
+                        "tag": "span",
+                        "attributes": {"class": ["ab-title__pre"]},
+                        "content": ["Related Products"],
+                    }
+                ],
+            },
+            {
+                "type": "unknown",
+                "tag": "a",
+                "attributes": {"class": ["l-linkcard"], "href": "/products/mail"},
+                "content": ["Email security product"],
+            },
+            {
+                "type": "table",
+                "rows": [
+                    {
+                        "cells": [
+                            {
+                                "blocks": [
+                                    {
+                                        "type": "text",
+                                        "content": [{"type": "strong", "content": ["Related Unit 42 Topics"]}],
+                                    }
+                                ]
+                            },
+                            {"blocks": []},
+                        ]
+                    }
+                ],
+            },
             {"type": "text", "content": ["Customers are better protected by checking the sender domain."]},
-            {"type": "text", "content": ["Inspect the ", {"type": "unknown", "tag": "span",
-             "attributes": {"style": "font-family: 'courier new', courier, monospace;"},
-             "content": ["Resent-*"]}, " header."]},
-            {"type": "list", "ordered": False, "items": [{"blocks": [
-                {"type": "text", "content": ["Verify the sender."]}
-            ]}]},
+            {
+                "type": "text",
+                "content": [
+                    "Inspect the ",
+                    {
+                        "type": "unknown",
+                        "tag": "span",
+                        "attributes": {"style": "font-family: 'courier new', courier, monospace;"},
+                        "content": ["Resent-*"],
+                    },
+                    " header.",
+                ],
+            },
+            {
+                "type": "list",
+                "ordered": False,
+                "items": [{"blocks": [{"type": "text", "content": ["Verify the sender."]}]}],
+            },
         ],
     }
     semantic = structured_to_semantic_json(structured)
     assert not any(block["type"] == "table" for block in semantic["blocks"])
     assert not any("Related Products" in str(block) for block in semantic["blocks"])
-    assert not any(
-        "min read" in str(block) or "Clock Icon" in str(block)
-        for block in semantic["blocks"]
-    )
+    assert not any("min read" in str(block) or "Clock Icon" in str(block) for block in semantic["blocks"])
     assert not any(block.get("type") == "unknown" for block in semantic["blocks"])
     assert any(
         block.get("type") == "paragraph"
-        and "customers are better protected" in (
-            block.get("text", "") + " " + " ".join(block.get("sentences", []))
-        ).casefold()
+        and "customers are better protected"
+        in (block.get("text", "") + " " + " ".join(block.get("sentences", []))).casefold()
         for block in semantic["blocks"]
     )
     assert any(
@@ -362,11 +377,7 @@ def test_generated_ui_ids_and_button_roles_do_not_leak_into_inline_text():
     )
     sentence = result["blocks"][0]["sentences"][0]
     assert sentence == "Inspect vector, then continue."
-    assert (
-        "data-testid" not in sentence
-        and "data-page-track" not in sentence
-        and "<span" not in sentence
-    )
+    assert "data-testid" not in sentence and "data-page-track" not in sentence and "<span" not in sentence
 
 
 def test_simple_table_with_empty_cell_compacts_and_complex_table_keeps_structure():
@@ -391,9 +402,7 @@ def test_simple_table_with_empty_cell_compacts_and_complex_table_keeps_structure
         },
         segment_sentences=False,
     )
-    assert simple["blocks"] == [
-        {"type": "table", "variant": "simple", "rows": [["Topic", ""]]}
-    ]
+    assert simple["blocks"] == [{"type": "table", "variant": "simple", "rows": [["Topic", ""]]}]
     complex_doc = structured_to_semantic_json(
         {
             "blocks": [
@@ -419,8 +428,7 @@ def test_simple_table_with_empty_cell_compacts_and_complex_table_keeps_structure
     assert (
         fallback["type"] == "table"
         and fallback["rows"][0]["cells"][0]["rowspan"] == 2
-        and fallback["rows"][0]["cells"][0]["blocks"]
-        == [{"type": "paragraph", "text": "A"}]
+        and fallback["rows"][0]["cells"][0]["blocks"] == [{"type": "paragraph", "text": "A"}]
     )
 
 
@@ -573,9 +581,7 @@ def test_known_accessible_table_wrapper_is_flattened_and_empty_custom_element_dr
                 {
                     "type": "unknown",
                     "tag": "uni-inline-image",
-                    "content": [
-                        {"type": "image", "src": "/diagram.png", "alt": "Diagram"}
-                    ],
+                    "content": [{"type": "image", "src": "/diagram.png", "alt": "Diagram"}],
                 },
                 {"type": "unknown", "tag": "uni-youtube-player-article", "content": []},
             ]
@@ -631,9 +637,7 @@ def test_standalone_link_and_linked_image_have_consistent_compact_types():
                     "type": "unknown",
                     "tag": "a",
                     "attributes": {"href": "https://example.org/page"},
-                    "content": [
-                        {"type": "image", "src": "/thumb.png", "alt": "Report"}
-                    ],
+                    "content": [{"type": "image", "src": "/thumb.png", "alt": "Report"}],
                 },
                 {
                     "type": "unknown",
@@ -687,9 +691,7 @@ def test_empty_audio_is_omitted_but_audio_with_source_is_preserved():
         },
         segment_sentences=False,
     )
-    assert result["blocks"] == [
-        {"type": "audio", "sources": [{"src": "/clip.mp3"}], "controls": True}
-    ]
+    assert result["blocks"] == [{"type": "audio", "sources": [{"src": "/clip.mp3"}], "controls": True}]
 
 
 def test_advertisement_screen_reader_label_is_filtered_structurally_only():
@@ -715,16 +717,13 @@ def test_advertisement_screen_reader_label_is_filtered_structurally_only():
         },
         segment_sentences=False,
     )
-    assert result["blocks"] == [
-        {"type": "paragraph", "text": "The word Advertisement appears in this article."}
-    ]
+    assert result["blocks"] == [{"type": "paragraph", "text": "The word Advertisement appears in this article."}]
 
 
 @requires_sentencex
 def test_zero_width_anchor_and_inline_image_keep_their_position():
     result = html_to_semantic_json(
-        '<html lang="en"><p><a href="#start"></a>Before '
-        '<img src="/figure.png" alt="Figure"> after.</p></html>'
+        '<html lang="en"><p><a href="#start"></a>Before ' '<img src="/figure.png" alt="Figure"> after.</p></html>'
     )
     assert result["blocks"][0]["sentences"] == ["[](#start)Before"]
     assert result["blocks"][1] == {
@@ -772,9 +771,7 @@ def test_compact_simple_list_code_and_table_types():
                                 },
                                 {
                                     "header": True,
-                                    "blocks": [
-                                        {"type": "text", "content": ["Version"]}
-                                    ],
+                                    "blocks": [{"type": "text", "content": ["Version"]}],
                                 },
                             ]
                         },
@@ -815,9 +812,7 @@ def test_compact_simple_list_code_and_table_types():
 
 @requires_sentencex
 def test_complex_table_falls_back_to_high_fidelity_structure_and_schema_v1_remains_available():
-    source = html_to_json(
-        '<html lang="en"><table><tr><th rowspan="2">A</th><td>x</td></tr></table></html>'
-    )
+    source = html_to_json('<html lang="en"><table><tr><th rowspan="2">A</th><td>x</td></tr></table></html>')
     compact = structured_to_semantic_json(source)
     detailed = structured_to_semantic_json(source, detailed=True)
     assert compact["schema_version"] == 5
@@ -834,14 +829,20 @@ def test_existing_tex_annotation_projects_to_atomic_latex_math_without_duplicati
                 {
                     "type": "unknown",
                     "tag": "math",
-                    "attributes": {"xmlns": "http://www.w3.org/1998/Math/MathML", "alttext": formula, "aria-label": "elliptic curve formula"},
+                    "attributes": {
+                        "xmlns": "http://www.w3.org/1998/Math/MathML",
+                        "alttext": formula,
+                        "aria-label": "elliptic curve formula",
+                    },
                     "content": [{"type": "unknown", "tag": "mi", "content": [{"type": "text", "content": ["y"]}]}],
                 }
             ]
         },
         segment_sentences=False,
     )
-    assert result["blocks"] == [{"type": "math", "format": "latex", "text": formula, "attributes": {"aria-label": "elliptic curve formula"}}]
+    assert result["blocks"] == [
+        {"type": "math", "format": "latex", "text": formula, "attributes": {"aria-label": "elliptic curve formula"}}
+    ]
     assert result["blocks"][0]["text"] == formula
 
 
@@ -852,12 +853,20 @@ def test_mathml_fallback_preserves_semantics_and_math_attributes():
                 {
                     "type": "unknown",
                     "tag": "math",
-                    "attributes": {"xmlns": "http://www.w3.org/1998/Math/MathML", "display": "block", "aria-label": "x squared"},
+                    "attributes": {
+                        "xmlns": "http://www.w3.org/1998/Math/MathML",
+                        "display": "block",
+                        "aria-label": "x squared",
+                    },
                     "content": [
-                        {"type": "unknown", "tag": "msup", "content": [
-                            {"type": "unknown", "tag": "mi", "content": [{"type": "text", "content": ["x"]}]},
-                            {"type": "unknown", "tag": "mn", "content": [{"type": "text", "content": ["2"]}]},
-                        ]}
+                        {
+                            "type": "unknown",
+                            "tag": "msup",
+                            "content": [
+                                {"type": "unknown", "tag": "mi", "content": [{"type": "text", "content": ["x"]}]},
+                                {"type": "unknown", "tag": "mn", "content": [{"type": "text", "content": ["2"]}]},
+                            ],
+                        }
                     ],
                 }
             ]
@@ -877,10 +886,18 @@ def test_inline_math_uses_latex_syntax_without_segmenter_exposing_math_punctuati
             "blocks": [
                 {
                     "type": "text",
-                    "content": ["The result is ", {
-                        "type": "unknown", "tag": "math", "attributes": {"alttext": r"x^{2}."},
-                        "content": [{"type": "unknown", "tag": "mi", "content": [{"type": "text", "content": ["x"]}]}],
-                    }, " today."],
+                    "content": [
+                        "The result is ",
+                        {
+                            "type": "unknown",
+                            "tag": "math",
+                            "attributes": {"alttext": r"x^{2}."},
+                            "content": [
+                                {"type": "unknown", "tag": "mi", "content": [{"type": "text", "content": ["x"]}]}
+                            ],
+                        },
+                        " today.",
+                    ],
                 }
             ]
         },
@@ -896,7 +913,12 @@ def test_math_inline_ranges_are_protected_from_sentence_boundary_detection():
     )
     # HTML extraction keeps MathML atomic. This asserts only that any inline math
     # recognized by the semantic projector is not split internally.
-    assert all("<mi>" not in item for block in result["blocks"] if block.get("type") == "paragraph" for item in block.get("sentences", []))
+    assert all(
+        "<mi>" not in item
+        for block in result["blocks"]
+        if block.get("type") == "paragraph"
+        for item in block.get("sentences", [])
+    )
 
 
 def test_shebang_and_filename_plus_source_syntax_classify_code_but_logs_stay_preformatted():
@@ -904,7 +926,10 @@ def test_shebang_and_filename_plus_source_syntax_classify_code_but_logs_stay_pre
         {
             "blocks": [
                 {"type": "preformatted", "text": "#!/bin/bash\nset -e\necho ok\n"},
-                {"type": "preformatted", "text": "# decode_stages.py\nimport base64, re, os\ndef decode(data):\n    return base64.b64decode(data)\n"},
+                {
+                    "type": "preformatted",
+                    "text": "# decode_stages.py\nimport base64, re, os\ndef decode(data):\n    return base64.b64decode(data)\n",
+                },
                 {"type": "preformatted", "text": "#!/usr/bin/env custom-runner\n--report\n"},
                 {"type": "preformatted", "text": "INFO 2026-03-24 worker started\nERROR connection refused\n"},
                 {"type": "preformatted", "text": "  keep indentation\n\n"},
@@ -914,7 +939,11 @@ def test_shebang_and_filename_plus_source_syntax_classify_code_but_logs_stay_pre
     )
     assert result["blocks"][:4] == [
         {"type": "code", "language": "bash", "text": "#!/bin/bash\nset -e\necho ok\n"},
-        {"type": "code", "language": "python", "text": "# decode_stages.py\nimport base64, re, os\ndef decode(data):\n    return base64.b64decode(data)\n"},
+        {
+            "type": "code",
+            "language": "python",
+            "text": "# decode_stages.py\nimport base64, re, os\ndef decode(data):\n    return base64.b64decode(data)\n",
+        },
         {"type": "code", "text": "#!/usr/bin/env custom-runner\n--report\n"},
         {"type": "preformatted", "text": "INFO 2026-03-24 worker started\nERROR connection refused\n"},
     ]
@@ -925,12 +954,25 @@ def test_structurally_marked_byline_is_removed_and_only_missing_metadata_is_fill
     structured = {
         "metadata": {"author": ["Author from metadata"], "published": "2026-03-24T00:00:00Z"},
         "blocks": [
-            {"type": "text", "content": [
-                {"type": "unknown", "tag": "span", "attributes": {"class": ["byline"]}, "content": ["Source Author"]},
-                {"type": "unknown", "tag": "time", "attributes": {"datetime": "2025-01-02T03:04:05Z"}, "content": ["Jan 2, 2025"]},
-                {"type": "unknown", "tag": "span", "attributes": {"aria-hidden": "true"}, "content": ["•"]},
-                "10 min read",
-            ]},
+            {
+                "type": "text",
+                "content": [
+                    {
+                        "type": "unknown",
+                        "tag": "span",
+                        "attributes": {"class": ["byline"]},
+                        "content": ["Source Author"],
+                    },
+                    {
+                        "type": "unknown",
+                        "tag": "time",
+                        "attributes": {"datetime": "2025-01-02T03:04:05Z"},
+                        "content": ["Jan 2, 2025"],
+                    },
+                    {"type": "unknown", "tag": "span", "attributes": {"aria-hidden": "true"}, "content": ["•"]},
+                    "10 min read",
+                ],
+            },
             {"type": "text", "content": ["A legitimate paragraph mentions 10 min read as an example."]},
         ],
     }
@@ -938,15 +980,35 @@ def test_structurally_marked_byline_is_removed_and_only_missing_metadata_is_fill
     assert result["metadata"]["author"] == ["Author from metadata"]
     assert result["metadata"]["published"] == "2026-03-24T00:00:00Z"
     assert result["metadata"]["reading_time_minutes"] == 10
-    assert result["blocks"] == [{"type": "paragraph", "text": "A legitimate paragraph mentions 10 min read as an example."}]
+    assert result["blocks"] == [
+        {"type": "paragraph", "text": "A legitimate paragraph mentions 10 min read as an example."}
+    ]
 
     missing_metadata = structured_to_semantic_json(
-        {"metadata": {}, "blocks": [{"type": "text", "content": [
-            {"type": "unknown", "tag": "span", "attributes": {"class": ["flex", "items-center"]}, "content": ["Ada Lovelace"]},
-            {"type": "unknown", "tag": "span", "attributes": {"aria-hidden": "true"}, "content": ["•"]},
-            {"type": "unknown", "tag": "time", "attributes": {"datetime": "1843-01-01"}, "content": ["Jan 1, 1843"]},
-            "8 min read",
-        ]}]},
+        {
+            "metadata": {},
+            "blocks": [
+                {
+                    "type": "text",
+                    "content": [
+                        {
+                            "type": "unknown",
+                            "tag": "span",
+                            "attributes": {"class": ["flex", "items-center"]},
+                            "content": ["Ada Lovelace"],
+                        },
+                        {"type": "unknown", "tag": "span", "attributes": {"aria-hidden": "true"}, "content": ["•"]},
+                        {
+                            "type": "unknown",
+                            "tag": "time",
+                            "attributes": {"datetime": "1843-01-01"},
+                            "content": ["Jan 1, 1843"],
+                        },
+                        "8 min read",
+                    ],
+                }
+            ],
+        },
         segment_sentences=False,
     )
     assert missing_metadata["metadata"] == {
@@ -959,29 +1021,44 @@ def test_structurally_marked_byline_is_removed_and_only_missing_metadata_is_fill
 def test_toc_with_retained_anchors_is_typed_and_empty_placeholder_is_omitted():
     source = {
         "blocks": [
-            {"type": "unknown", "tag": "nav", "attributes": {"aria-label": "Table of Contents"}, "content": [
-                {"type": "text", "content": [{"type": "link", "href": "#intro", "content": ["Introduction"]}]},
-                {"type": "text", "content": [{"type": "link", "href": "#analysis", "content": ["Analysis"]}]},
-            ]},
-            {"type": "unknown", "tag": "nav", "attributes": {"aria-label": "Table of Contents"}, "content": [
-                {"type": "heading", "level": 2, "content": ["Table of Contents"]}
-            ]},
+            {
+                "type": "unknown",
+                "tag": "nav",
+                "attributes": {"aria-label": "Table of Contents"},
+                "content": [
+                    {"type": "text", "content": [{"type": "link", "href": "#intro", "content": ["Introduction"]}]},
+                    {"type": "text", "content": [{"type": "link", "href": "#analysis", "content": ["Analysis"]}]},
+                ],
+            },
+            {
+                "type": "unknown",
+                "tag": "nav",
+                "attributes": {"aria-label": "Table of Contents"},
+                "content": [{"type": "heading", "level": 2, "content": ["Table of Contents"]}],
+            },
         ]
     }
     result = structured_to_semantic_json(source, segment_sentences=False)
-    assert result["blocks"] == [{"type": "toc", "items": [
-        {"text": "Introduction", "url": "#intro"},
-        {"text": "Analysis", "url": "#analysis"},
-    ]}]
+    assert result["blocks"] == [
+        {
+            "type": "toc",
+            "items": [
+                {"text": "Introduction", "url": "#intro"},
+                {"text": "Analysis", "url": "#analysis"},
+            ],
+        }
+    ]
 
 
 def test_captions_remain_independent_when_structured_input_does_not_encode_figure_ownership():
     result = structured_to_semantic_json(
-        {"blocks": [
-            {"type": "image", "src": "/a.png", "alt": "A"},
-            {"type": "caption", "content": ["Figure A"]},
-            {"type": "image", "src": "/b.png", "alt": "B"},
-        ]},
+        {
+            "blocks": [
+                {"type": "image", "src": "/a.png", "alt": "A"},
+                {"type": "caption", "content": ["Figure A"]},
+                {"type": "image", "src": "/b.png", "alt": "B"},
+            ]
+        },
         segment_sentences=False,
     )
     assert [block["type"] for block in result["blocks"]] == ["image", "caption", "image"]
@@ -995,7 +1072,10 @@ def test_wikipedia_mathjax_alttext_is_emitted_once_as_latex_math():
     assert math
     assert all(block["format"] == "latex" for block in math)
     assert any("y^{2}=x^{3}+ax+b" in block["text"] for block in math)
-    assert not any(block.get("type") == "unknown" and block.get("tag") == "math" for block in _walk_mappings_for_test(result["blocks"]))
+    assert not any(
+        block.get("type") == "unknown" and block.get("tag") == "math"
+        for block in _walk_mappings_for_test(result["blocks"])
+    )
 
 
 @pytest.mark.parametrize(
@@ -1026,12 +1106,25 @@ def test_safedep_byline_metadata_is_migrated_without_becoming_a_paragraph():
     source = {
         "metadata": {},
         "blocks": [
-            {"type": "text", "content": [
-                {"type": "unknown", "tag": "span", "attributes": {"class": ["byline"]}, "content": ["SafeDep Team"]},
-                {"type": "unknown", "tag": "time", "attributes": {"datetime": "2026-03-24T00:00:00.000Z"}, "content": ["Mar 24, 2026"]},
-                {"type": "unknown", "tag": "span", "attributes": {"aria-hidden": "true"}, "content": ["•"]},
-                "10 min read",
-            ]},
+            {
+                "type": "text",
+                "content": [
+                    {
+                        "type": "unknown",
+                        "tag": "span",
+                        "attributes": {"class": ["byline"]},
+                        "content": ["SafeDep Team"],
+                    },
+                    {
+                        "type": "unknown",
+                        "tag": "time",
+                        "attributes": {"datetime": "2026-03-24T00:00:00.000Z"},
+                        "content": ["Mar 24, 2026"],
+                    },
+                    {"type": "unknown", "tag": "span", "attributes": {"aria-hidden": "true"}, "content": ["•"]},
+                    "10 min read",
+                ],
+            },
             {"type": "text", "content": ["The malicious package targets developers."]},
         ],
     }
@@ -1045,12 +1138,14 @@ def test_safedep_byline_metadata_is_migrated_without_becoming_a_paragraph():
 def test_missing_toc_entries_are_not_fabricated_from_a_navigation_heading():
     structured = {
         "metadata": {},
-        "blocks": [{
-            "type": "unknown",
-            "tag": "nav",
-            "attributes": {"aria-label": "Table of Contents"},
-            "content": [{"type": "heading", "level": 2, "content": ["Table of Contents"]}],
-        }],
+        "blocks": [
+            {
+                "type": "unknown",
+                "tag": "nav",
+                "attributes": {"aria-label": "Table of Contents"},
+                "content": [{"type": "heading", "level": 2, "content": ["Table of Contents"]}],
+            }
+        ],
     }
     semantic = structured_to_semantic_json(structured, segment_sentences=False)
     assert not any(block.get("type") == "toc" for block in semantic["blocks"])

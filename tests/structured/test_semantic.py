@@ -6,12 +6,10 @@ import json
 
 import pytest
 
-from domdown.structured import (
-    html_to_json,
-    html_to_semantic_json as _html_to_semantic_json,
-    iter_logical_blocks,
-    structured_to_semantic_json as _structured_to_semantic_json,
-)
+from domdown.structured import html_to_json
+from domdown.structured import html_to_semantic_json as _html_to_semantic_json
+from domdown.structured import iter_logical_blocks
+from domdown.structured import structured_to_semantic_json as _structured_to_semantic_json
 
 
 # These tests pin the schema-v1 compatibility contract. New compact-default
@@ -46,26 +44,16 @@ requires_sentencex = pytest.mark.skipif(
     ],
 )
 @requires_sentencex
-def test_semantic_projection_keeps_paragraph_group_and_sentence_spans(
-    language, html, expected
-):
-    semantic = html_to_semantic_json(
-        f"<html lang='{language}'><body>{html}</body></html>"
-    )
+def test_semantic_projection_keeps_paragraph_group_and_sentence_spans(language, html, expected):
+    semantic = html_to_semantic_json(f"<html lang='{language}'><body>{html}</body></html>")
     paragraphs = [block for block in semantic["blocks"] if block["type"] == "paragraph"]
 
     assert len(paragraphs) == 1
     paragraph = paragraphs[0]
-    assert [
-        paragraph["text"][span["start"] : span["end"]]
-        for span in paragraph["sentences"]
-    ] == expected
+    assert [paragraph["text"][span["start"] : span["end"]] for span in paragraph["sentences"]] == expected
     assert semantic["segmentation"]["status"] == "enabled"
     assert semantic["segmentation"]["language"] == language.split("-")[0].lower()
-    assert all(
-        0 <= span["start"] < span["end"] <= len(paragraph["text"])
-        for span in paragraph["sentences"]
-    )
+    assert all(0 <= span["start"] < span["end"] <= len(paragraph["text"]) for span in paragraph["sentences"])
 
 
 @requires_sentencex
@@ -76,11 +64,7 @@ def test_semantic_projection_offsets_preserve_inline_annotations_and_repeated_li
         # URL resolution is covered by the same preparation path as html_to_json.
     )
     paragraph = semantic["blocks"][0]
-    links = [
-        annotation
-        for annotation in paragraph["annotations"]
-        if annotation["type"] == "link"
-    ]
+    links = [annotation for annotation in paragraph["annotations"] if annotation["type"] == "link"]
 
     assert paragraph["text"] == "The same term and term use foo.bar()."
     assert [paragraph["text"][item["start"] : item["end"]] for item in links] == [
@@ -94,23 +78,17 @@ def test_semantic_projection_offsets_preserve_inline_annotations_and_repeated_li
 
 @requires_sentencex
 def test_semantic_projection_handles_hard_breaks_without_forcing_a_boundary():
-    document = html_to_json(
-        '<html lang="en"><body><p>First line<br>continues. Next.</p></body></html>'
-    )
+    document = html_to_json('<html lang="en"><body><p>First line<br>continues. Next.</p></body></html>')
     semantic = structured_to_semantic_json(document)
     paragraph = semantic["blocks"][0]
 
     assert paragraph["text"] == "First line\ncontinues. Next."
-    assert [
-        paragraph["text"][span["start"] : span["end"]]
-        for span in paragraph["sentences"]
-    ] == [
+    assert [paragraph["text"][span["start"] : span["end"]] for span in paragraph["sentences"]] == [
         "First line\ncontinues.",
         "Next.",
     ]
     assert any(
-        item["type"] == "hard_break"
-        and paragraph["text"][item["start"] : item["end"]] == "\n"
+        item["type"] == "hard_break" and paragraph["text"][item["start"] : item["end"]] == "\n"
         for item in paragraph["annotations"]
     )
 
@@ -166,22 +144,16 @@ def test_semantic_projection_supports_language_fallback_and_no_segmentation():
     assert paragraph.get("sentence_status", "segmented") == "segmented"
     assert any("English fallback" in item for item in missing_language["limitations"])
 
-    not_requested = html_to_semantic_json(
-        "<html lang='en'><p>One. Two.</p></html>", segment_sentences=False
-    )
+    not_requested = html_to_semantic_json("<html lang='en'><p>One. Two.</p></html>", segment_sentences=False)
     assert not_requested["blocks"][0]["sentences"] == []
     assert not_requested["blocks"][0]["sentence_status"] == "not_requested"
 
 
 def test_invalid_language_is_reported_without_claiming_segmentation():
-    semantic = html_to_semantic_json(
-        "<p>Unsegmented intact paragraph.</p>", language="English language"
-    )
+    semantic = html_to_semantic_json("<p>Unsegmented intact paragraph.</p>", language="English language")
     assert semantic["blocks"][0]["sentence_status"] == "unsupported_language"
     assert semantic["blocks"][0]["sentences"] == []
-    assert any(
-        "Unsupported language identifier" in item for item in semantic["limitations"]
-    )
+    assert any("Unsupported language identifier" in item for item in semantic["limitations"])
 
 
 @requires_sentencex
@@ -200,10 +172,7 @@ def test_semantic_projection_is_deterministic_and_does_not_mutate_structured_doc
     )
     paragraphs = [block for block in first["blocks"] if block["type"] == "paragraph"]
     assert len(paragraphs) == 2
-    assert all(
-        block["source_wrappers"][0]["attributes"]["class"] == ["cms"]
-        for block in paragraphs
-    )
+    assert all(block["source_wrappers"][0]["attributes"]["class"] == ["cms"] for block in paragraphs)
     assert any(item["type"] == "superscript" for item in paragraphs[0]["annotations"])
 
 
@@ -235,8 +204,7 @@ def test_transparent_wrappers_are_summarized_and_math_remains_atomic():
 @requires_sentencex
 def test_zero_width_heading_anchor_keeps_its_destination_after_edge_trim():
     semantic = html_to_semantic_json(
-        '<html lang="en"><h2><a href="#section">'
-        '<span class="header-link"></span></a> Section title</h2></html>'
+        '<html lang="en"><h2><a href="#section">' '<span class="header-link"></span></a> Section title</h2></html>'
     )
     heading = semantic["blocks"][0]
     link = next(item for item in heading["annotations"] if item["type"] == "link")
@@ -282,9 +250,7 @@ def test_markdown_pipeline_does_not_invoke_structured_extraction_or_sentencex(
         raise AssertionError("Markdown must not invoke structured extraction")
 
     monkeypatch.setattr("domdown.structured.extractor.extract_blocks", fail_structured)
-    monkeypatch.setattr(
-        "domdown.structured.sentencex_adapter.sentence_ranges", fail_structured
-    )
+    monkeypatch.setattr("domdown.structured.sentencex_adapter.sentence_ranges", fail_structured)
     result = HtmlToMarkdownPipeline(DomdownOptions(emit_frontmatter=False)).run(
         "<article><p>Markdown still works.</p></article>"
     )
@@ -295,10 +261,7 @@ def test_markdown_pipeline_does_not_invoke_structured_extraction_or_sentencex(
 def test_paragraph_and_sentence_offsets_use_unicode_codepoints_and_keep_gaps():
     semantic = html_to_semantic_json('<html lang="en"><p>😀 Café.<br>Next.</p></html>')
     paragraph = semantic["blocks"][0]
-    assert [
-        paragraph["text"][span["start"] : span["end"]]
-        for span in paragraph["sentences"]
-    ] == ["😀 Café.", "Next."]
+    assert [paragraph["text"][span["start"] : span["end"]] for span in paragraph["sentences"]] == ["😀 Café.", "Next."]
     first, second = paragraph["sentences"]
     assert paragraph["text"][first["end"] : second["start"]] == "\n"
     assert first["start"] == 0
@@ -372,10 +335,7 @@ def test_sentencex_technical_control_examples_are_not_split_inside_identifiers()
     for text, expected in cases:
         semantic = html_to_semantic_json(f'<html lang="en"><p>{text}</p></html>')
         paragraph = semantic["blocks"][0]
-        assert [
-            paragraph["text"][span["start"] : span["end"]]
-            for span in paragraph["sentences"]
-        ] == expected
+        assert [paragraph["text"][span["start"] : span["end"]] for span in paragraph["sentences"]] == expected
 
 
 @requires_sentencex
@@ -385,10 +345,7 @@ def test_url_period_protection_uses_structured_link_offsets_and_restores_exact_t
         "https://example.com/a.b</a>. Then continue.</p></html>"
     )
     paragraph = semantic["blocks"][0]
-    assert [
-        paragraph["text"][span["start"] : span["end"]]
-        for span in paragraph["sentences"]
-    ] == [
+    assert [paragraph["text"][span["start"] : span["end"]] for span in paragraph["sentences"]] == [
         "Read https://example.com/a.b.",
         "Then continue.",
     ]
@@ -404,14 +361,9 @@ def test_inline_code_like_spans_protect_internal_sentence_marks(tag):
         f'<html lang="en"><p>The literal <{tag}>foo. Bar</{tag}> remains intact. Next.</p></html>'
     )
     paragraph = semantic["blocks"][0]
-    assert [
-        paragraph["text"][span["start"] : span["end"]]
-        for span in paragraph["sentences"]
-    ] == [
+    assert [paragraph["text"][span["start"] : span["end"]] for span in paragraph["sentences"]] == [
         "The literal foo. Bar remains intact.",
         "Next.",
     ]
-    code = next(
-        item for item in paragraph["annotations"] if item["type"] == "inline_code"
-    )
+    code = next(item for item in paragraph["annotations"] if item["type"] == "inline_code")
     assert paragraph["text"][code["start"] : code["end"]] == "foo. Bar"

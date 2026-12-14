@@ -124,11 +124,7 @@ def address_semantic_document(
             )
         top_hashes.append(_hash_reference(block))
 
-    metadata_for_hash = {
-        key: copy.deepcopy(metadata[key])
-        for key in _METADATA_HASH_FIELDS
-        if key in metadata
-    }
+    metadata_for_hash = {key: copy.deepcopy(metadata[key]) for key in _METADATA_HASH_FIELDS if key in metadata}
     document_hash = sha256_value(
         {
             "hashing_version": 1,
@@ -207,9 +203,13 @@ def _address_block(
     block.pop("_inline_annotations", None)
     block.pop("_sentence_attempted", None)
     for key in (
-        "_sentence_ranges", "sentence_spans", "alt_sentence_spans",
-        "title_sentence_spans", "caption_sentence_spans",
-        "_alt_sentence_plain_texts", "_title_sentence_plain_texts",
+        "_sentence_ranges",
+        "sentence_spans",
+        "alt_sentence_spans",
+        "title_sentence_spans",
+        "caption_sentence_spans",
+        "_alt_sentence_plain_texts",
+        "_title_sentence_plain_texts",
         "_caption_sentence_plain_texts",
     ):
         block.pop(key, None)
@@ -218,15 +218,11 @@ def _address_block(
         plain = block.get("_hash_plain_text", "")
         block["hash"] = sha256_text(str(plain))
         inline_data = block.pop("_hash_inline_data", [])
-        block["content_hash"] = sha256_value(
-            {"text": str(plain), "inline": inline_data}
-        )
+        block["content_hash"] = sha256_value({"text": str(plain), "inline": inline_data})
         block.pop("_hash_plain_text", None)
 
 
-def _address_paragraph(
-    block: MutableMapping[str, Any], block_id: str, section_id: str | None
-) -> None:
+def _address_paragraph(block: MutableMapping[str, Any], block_id: str, section_id: str | None) -> None:
     plain = str(block.pop("_logical_text", block.get("text", "")))
     inline_data = block.pop("_inline_hash_data", [])
     block["_hash_plain_text"] = plain
@@ -266,18 +262,18 @@ def _address_sentence_texts(
         if not isinstance(value, str):
             continue
         raw = plain[index - 1] if isinstance(plain, list) and index <= len(plain) else value
-        addressed.append({
-            "id": f"{base_id}.s{index}",
-            "position": index,
-            "hash": sha256_text(str(raw)),
-            "text": value,
-        })
+        addressed.append(
+            {
+                "id": f"{base_id}.s{index}",
+                "position": index,
+                "hash": sha256_text(str(raw)),
+                "text": value,
+            }
+        )
     block[field] = addressed
 
 
-def _attach_inline_links(
-    block: MutableMapping[str, Any], block_id: str, section_id: str | None
-) -> None:
+def _attach_inline_links(block: MutableMapping[str, Any], block_id: str, section_id: str | None) -> None:
     links = block.pop("_inline_links", None)
     if not isinstance(links, list):
         return
@@ -286,12 +282,14 @@ def _attach_inline_links(
         if not isinstance(link, Mapping) or not link.get("href"):
             continue
         value = dict(link)
-        value.update({
-            "id": f"{block_id}.l{index}",
-            "block_id": block_id,
-            "parent_block_id": block_id,
-            "position": index,
-        })
+        value.update(
+            {
+                "id": f"{block_id}.l{index}",
+                "block_id": block_id,
+                "parent_block_id": block_id,
+                "position": index,
+            }
+        )
         if section_id:
             value["section_id"] = section_id
         sentence_position = value.pop("sentence_position", None)
@@ -300,18 +298,14 @@ def _attach_inline_links(
         sentence_positions = value.pop("sentence_positions", None)
         if isinstance(sentence_positions, list) and sentence_positions:
             value["sentence_ids"] = [
-                f"{block_id}.s{position}"
-                for position in sentence_positions
-                if isinstance(position, int)
+                f"{block_id}.s{position}" for position in sentence_positions if isinstance(position, int)
             ]
         addressed.append(value)
     if addressed:
         block["links"] = addressed
 
 
-def _address_list(
-    block: MutableMapping[str, Any], block_id: str, section_id: str | None
-) -> None:
+def _address_list(block: MutableMapping[str, Any], block_id: str, section_id: str | None) -> None:
     items = block.get("items")
     if not isinstance(items, list):
         return
@@ -346,9 +340,7 @@ def _address_list(
     block["items"] = addressed_items
 
 
-def _address_table(
-    block: MutableMapping[str, Any], block_id: str, section_id: str | None
-) -> None:
+def _address_table(block: MutableMapping[str, Any], block_id: str, section_id: str | None) -> None:
     for row_index, row in enumerate(block.get("rows", []), 1):
         if not isinstance(row, MutableMapping):
             continue
@@ -375,9 +367,7 @@ def _address_table(
             cell["hash"] = _block_hash(cell)
 
 
-def _address_nested_blocks(
-    blocks: Any, parent_path: str, section_id: str | None
-) -> None:
+def _address_nested_blocks(blocks: Any, parent_path: str, section_id: str | None) -> None:
     if not isinstance(blocks, list):
         return
     for index, child in enumerate(blocks, 1):

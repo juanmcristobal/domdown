@@ -383,7 +383,11 @@ def test_apply_missing_include_falls_back_to_automatic_content_selection() -> No
 
 
 def test_unmatched_include_in_large_html_identifies_empty_shell_diagnosis() -> None:
-    html = "<html><body><nav>Navigation</nav><article><h1>Story</h1><p>" + ("Useful article content. " * 30) + "</p></article></body></html>"
+    html = (
+        "<html><body><nav>Navigation</nav><article><h1>Story</h1><p>"
+        + ("Useful article content. " * 30)
+        + "</p></article></body></html>"
+    )
 
     result = HtmlToMarkdownPipeline(DomdownOptions(emit_frontmatter=False)).run(
         html,
@@ -414,9 +418,7 @@ def test_unmatched_include_retries_whole_document_when_heuristic_selection_is_em
         lambda document, _prefer_article_body: document.select_one("#heuristic-shell"),
     )
 
-    result = HtmlToMarkdownPipeline(
-        DomdownOptions(emit_frontmatter=False, remove_selectors=(".heuristic-empty",))
-    ).run(
+    result = HtmlToMarkdownPipeline(DomdownOptions(emit_frontmatter=False, remove_selectors=(".heuristic-empty",))).run(
         html,
         criteria={
             "schema_version": 1,

@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
 import hashlib
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 
-def iter_paragraphs(
-    document: Mapping[str, Any], *, role: str | None = "narrative"
-) -> Iterator[Mapping[str, Any]]:
+def iter_paragraphs(document: Mapping[str, Any], *, role: str | None = "narrative") -> Iterator[Mapping[str, Any]]:
     """Yield paragraphs in document order; defaults to narrative-only paragraphs."""
     for block in _walk_blocks(document.get("blocks", [])):
         if block.get("type") == "paragraph" and (role is None or block.get("role") == role):
@@ -54,11 +52,15 @@ def iter_links(document: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
         if kind == "link" and block.get("url"):
             position += 1
             result = {
-                "id": str(block.get("id", "")), "type": "link",
-                "text": _text_value(block), "href": block["url"],
-                "block_id": root_id, "parent_block_id": block.get("id", root_id),
+                "id": str(block.get("id", "")),
+                "type": "link",
+                "text": _text_value(block),
+                "href": block["url"],
+                "block_id": root_id,
+                "parent_block_id": block.get("id", root_id),
                 "section_id": block.get("section_id"),
-                "position": 1, "document_position": position,
+                "position": 1,
+                "document_position": position,
             }
             token_count = _unit_tokens(document, str(result["id"]))
             if token_count is not None:
@@ -70,11 +72,15 @@ def iter_links(document: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
             if href:
                 position += 1
                 result = {
-                    "id": f"{block.get('id', '')}.l1", "type": "link",
-                    "text": _text_value(block), "href": href,
-                    "block_id": root_id, "parent_block_id": block.get("id", root_id),
+                    "id": f"{block.get('id', '')}.l1",
+                    "type": "link",
+                    "text": _text_value(block),
+                    "href": href,
+                    "block_id": root_id,
+                    "parent_block_id": block.get("id", root_id),
                     "section_id": block.get("section_id"),
-                    "position": 1, "document_position": position,
+                    "position": 1,
+                    "document_position": position,
                 }
                 token_count = _unit_tokens(document, str(result["id"]))
                 if token_count is not None:
@@ -83,11 +89,15 @@ def iter_links(document: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
         elif kind == "image" and block.get("link"):
             position += 1
             result = {
-                "id": f"{block.get('id', '')}.link", "type": "link",
-                "text": block.get("alt", ""), "href": block["link"],
-                "block_id": root_id, "parent_block_id": block.get("id", root_id),
+                "id": f"{block.get('id', '')}.link",
+                "type": "link",
+                "text": block.get("alt", ""),
+                "href": block["link"],
+                "block_id": root_id,
+                "parent_block_id": block.get("id", root_id),
                 "section_id": block.get("section_id"),
-                "position": 1, "document_position": position,
+                "position": 1,
+                "document_position": position,
             }
             token_count = _unit_tokens(document, str(result["id"]))
             if token_count is not None:
@@ -95,11 +105,13 @@ def iter_links(document: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
             yield result
 
 
-def iter_complements(
-    document: Mapping[str, Any], *, include_nested: bool = False
-) -> Iterator[Mapping[str, Any]]:
+def iter_complements(document: Mapping[str, Any], *, include_nested: bool = False) -> Iterator[Mapping[str, Any]]:
     """Yield complementary top-level blocks, or all nested complement units."""
-    blocks = _walk_blocks(document.get("blocks", []), include_list_items=True) if include_nested else _iter_top_blocks(document)
+    blocks = (
+        _walk_blocks(document.get("blocks", []), include_list_items=True)
+        if include_nested
+        else _iter_top_blocks(document)
+    )
     yield from (block for block in blocks if block.get("role") == "complement")
 
 
@@ -241,9 +253,7 @@ def iter_text_units(
         yield unit
 
 
-def get_text_unit(
-    document: Mapping[str, Any], unit_id: str, *, granularity: str = "block"
-) -> dict[str, Any] | None:
+def get_text_unit(document: Mapping[str, Any], unit_id: str, *, granularity: str = "block") -> dict[str, Any] | None:
     """Return a derived text unit by ID, or ``None`` when it is absent."""
     return next(
         (unit for unit in iter_text_units(document, granularity=granularity) if unit["id"] == unit_id),
@@ -251,9 +261,7 @@ def get_text_unit(
     )
 
 
-def _iter_text_candidates(
-    document: Mapping[str, Any], granularity: str
-) -> Iterator[dict[str, Any]]:
+def _iter_text_candidates(document: Mapping[str, Any], granularity: str) -> Iterator[dict[str, Any]]:
     for block, root_id, containers in _walk_addressable_blocks(document):
         kind = str(block.get("type", "unknown"))
         section = block.get("section_id")
@@ -276,17 +284,33 @@ def _iter_text_candidates(
                     if not isinstance(sentence, Mapping) or not isinstance(sentence.get("text"), str):
                         continue
                     yield _unit(
-                        sentence.get("id"), "sentence", sentence["text"], block,
-                        root_id, containers, section, sentence.get("position"),
-                        sentence.get("hash"), role, segmented=True,
+                        sentence.get("id"),
+                        "sentence",
+                        sentence["text"],
+                        block,
+                        root_id,
+                        containers,
+                        section,
+                        sentence.get("position"),
+                        sentence.get("hash"),
+                        role,
+                        segmented=True,
                         source_type="paragraph",
                     )
                 continue
             text = _text_value(block)
             if text:
                 yield _unit(
-                    block.get("id"), "paragraph", text, block, root_id, containers,
-                    section, block.get("position"), block.get("hash"), role,
+                    block.get("id"),
+                    "paragraph",
+                    text,
+                    block,
+                    root_id,
+                    containers,
+                    section,
+                    block.get("position"),
+                    block.get("hash"),
+                    role,
                     segmented=False if granularity == "sentence" else None,
                 )
             continue
@@ -302,17 +326,31 @@ def _iter_text_candidates(
                     for sentence in item["sentences"]:
                         if isinstance(sentence, Mapping) and isinstance(sentence.get("text"), str):
                             yield _unit(
-                                sentence.get("id"), "sentence", sentence["text"], item,
-                                root_id, (*containers, "list", "list_item"),
-                                item.get("section_id", section), sentence.get("position"),
-                                sentence.get("hash"), item.get("role"), segmented=True,
+                                sentence.get("id"),
+                                "sentence",
+                                sentence["text"],
+                                item,
+                                root_id,
+                                (*containers, "list", "list_item"),
+                                item.get("section_id", section),
+                                sentence.get("position"),
+                                sentence.get("hash"),
+                                item.get("role"),
+                                segmented=True,
                                 source_type="list_item",
                             )
                     continue
                 yield _unit(
-                    item_id, "list_item", text, item, root_id,
-                    (*containers, "list", "list_item"), item.get("section_id", section),
-                    item.get("position"), item.get("hash"), item.get("role"),
+                    item_id,
+                    "list_item",
+                    text,
+                    item,
+                    root_id,
+                    (*containers, "list", "list_item"),
+                    item.get("section_id", section),
+                    item.get("position"),
+                    item.get("hash"),
+                    item.get("role"),
                     segmented=False if granularity == "sentence" else None,
                 )
             continue
@@ -326,16 +364,31 @@ def _iter_text_candidates(
                     for sentence in caption_sentences:
                         if isinstance(sentence, Mapping) and isinstance(sentence.get("text"), str):
                             yield _unit(
-                                sentence.get("id"), "sentence", sentence["text"], block,
-                                root_id, (*containers, "table", "table_caption"), section,
-                                sentence.get("position"), sentence.get("hash"), role,
-                                segmented=True, source_type="table_caption",
+                                sentence.get("id"),
+                                "sentence",
+                                sentence["text"],
+                                block,
+                                root_id,
+                                (*containers, "table", "table_caption"),
+                                section,
+                                sentence.get("position"),
+                                sentence.get("hash"),
+                                role,
+                                segmented=True,
+                                source_type="table_caption",
                             )
                 else:
                     yield _unit(
-                        f"{block.get('id', '')}.caption", "table_caption", caption_text,
-                        block, root_id, (*containers, "table"), section, 1,
-                        _sha256(caption_text), role,
+                        f"{block.get('id', '')}.caption",
+                        "table_caption",
+                        caption_text,
+                        block,
+                        root_id,
+                        (*containers, "table"),
+                        section,
+                        1,
+                        _sha256(caption_text),
+                        role,
                         segmented=False if granularity == "sentence" else None,
                     )
                 cell_position_offset = 1
@@ -344,19 +397,27 @@ def _iter_text_candidates(
                     continue
                 cell_type = "table_header" if isinstance(cell, Mapping) and cell.get("header") else "table_cell"
                 yield _unit(
-                    cell_id, cell_type, text, cell, root_id,
-                    (*containers, "table", cell_type), cell_section or section,
+                    cell_id,
+                    cell_type,
+                    text,
+                    cell,
+                    root_id,
+                    (*containers, "table", cell_type),
+                    cell_section or section,
                     cell_position + cell_position_offset,
                     cell.get("hash") if isinstance(cell, Mapping) else None,
-                    "complement", segmented=False if granularity == "sentence" else None,
+                    "complement",
+                    segmented=False if granularity == "sentence" else None,
                 )
             continue
         if kind == "image":
             seen_descriptions: set[str] = set()
             unit_position = 0
             for attr, unit_type in (
-                ("alt", "image_alt"), ("title", "image_title"),
-                ("caption", "image_caption"), ("credit", "image_credit"),
+                ("alt", "image_alt"),
+                ("title", "image_title"),
+                ("caption", "image_caption"),
+                ("credit", "image_credit"),
             ):
                 text = block.get(attr)
                 if not isinstance(text, str) or not text.strip():
@@ -371,16 +432,32 @@ def _iter_text_candidates(
                     for sentence in sentence_records:
                         if isinstance(sentence, Mapping) and isinstance(sentence.get("text"), str):
                             yield _unit(
-                                sentence.get("id"), "sentence", sentence["text"], block,
-                                root_id, (*containers, "image", unit_type), section,
-                                sentence.get("position"), sentence.get("hash"), role,
-                                segmented=True, source_type=unit_type,
+                                sentence.get("id"),
+                                "sentence",
+                                sentence["text"],
+                                block,
+                                root_id,
+                                (*containers, "image", unit_type),
+                                section,
+                                sentence.get("position"),
+                                sentence.get("hash"),
+                                role,
+                                segmented=True,
+                                source_type=unit_type,
                             )
                     continue
                 yield _unit(
-                    unit_id, unit_type, text, block, root_id,
-                    (*containers, "image"), section, unit_position,
-                    _sha256(text), role, segmented=False if granularity == "sentence" else None,
+                    unit_id,
+                    unit_type,
+                    text,
+                    block,
+                    root_id,
+                    (*containers, "image"),
+                    section,
+                    unit_position,
+                    _sha256(text),
+                    role,
+                    segmented=False if granularity == "sentence" else None,
                 )
             continue
         if kind == "unknown" and block.get("content"):
@@ -389,8 +466,16 @@ def _iter_text_candidates(
             text = _text_value(block)
             if text:
                 yield _unit(
-                    block.get("id"), "unknown", text, block, root_id, containers,
-                    section, block.get("position"), block.get("hash"), role,
+                    block.get("id"),
+                    "unknown",
+                    text,
+                    block,
+                    root_id,
+                    containers,
+                    section,
+                    block.get("position"),
+                    block.get("hash"),
+                    role,
                     segmented=False if granularity == "sentence" else None,
                 )
             continue
@@ -410,8 +495,16 @@ def _iter_text_candidates(
                 if isinstance(text, str) and text.strip() and text not in seen_descriptions:
                     seen_descriptions.add(text)
                     yield _unit(
-                        f"{block.get('id', '')}.{attr}", unit_type, text, block,
-                        root_id, containers, section, 1, _sha256(text), role,
+                        f"{block.get('id', '')}.{attr}",
+                        unit_type,
+                        text,
+                        block,
+                        root_id,
+                        containers,
+                        section,
+                        1,
+                        _sha256(text),
+                        role,
                         segmented=False if granularity == "sentence" else None,
                     )
             continue
@@ -425,17 +518,33 @@ def _iter_text_candidates(
                 for sentence in sentences:
                     if isinstance(sentence, Mapping) and isinstance(sentence.get("text"), str):
                         yield _unit(
-                            sentence.get("id"), "sentence", sentence["text"], block,
-                            root_id, containers, section, sentence.get("position"),
-                            sentence.get("hash"), role, segmented=True,
+                            sentence.get("id"),
+                            "sentence",
+                            sentence["text"],
+                            block,
+                            root_id,
+                            containers,
+                            section,
+                            sentence.get("position"),
+                            sentence.get("hash"),
+                            role,
+                            segmented=True,
                             source_type="quote",
                         )
                 continue
             text = _text_value(block)
             if text:
                 yield _unit(
-                    block.get("id"), "quote", text, block, root_id, containers,
-                    section, block.get("position"), block.get("hash"), role,
+                    block.get("id"),
+                    "quote",
+                    text,
+                    block,
+                    root_id,
+                    containers,
+                    section,
+                    block.get("position"),
+                    block.get("hash"),
+                    role,
                     segmented=False if granularity == "sentence" else None,
                 )
             continue
@@ -443,17 +552,33 @@ def _iter_text_candidates(
             for sentence in block["sentences"]:
                 if isinstance(sentence, Mapping) and isinstance(sentence.get("text"), str):
                     yield _unit(
-                        sentence.get("id"), "sentence", sentence["text"], block,
-                        root_id, containers, section, sentence.get("position"),
-                        sentence.get("hash"), role, segmented=True,
+                        sentence.get("id"),
+                        "sentence",
+                        sentence["text"],
+                        block,
+                        root_id,
+                        containers,
+                        section,
+                        sentence.get("position"),
+                        sentence.get("hash"),
+                        role,
+                        segmented=True,
                         source_type="caption",
                     )
             continue
         text = _text_value(block)
         if text:
             yield _unit(
-                block.get("id"), kind, text, block, root_id, containers,
-                section, block.get("position"), block.get("hash"), role,
+                block.get("id"),
+                kind,
+                text,
+                block,
+                root_id,
+                containers,
+                section,
+                block.get("position"),
+                block.get("hash"),
+                role,
                 segmented=False if granularity == "sentence" else None,
             )
 
@@ -482,11 +607,11 @@ def _unit(
         "position": position if isinstance(position, int) else 1,
         "hash": str(digest or _sha256(text)),
         "text": text,
-        "container_types": list(dict.fromkeys(
-            value for value in (
-                *containers, source.get("type"), kind
-            ) if isinstance(value, str) and value
-        )),
+        "container_types": list(
+            dict.fromkeys(
+                value for value in (*containers, source.get("type"), kind) if isinstance(value, str) and value
+            )
+        ),
         "block_type": containers[0] if containers else str(source.get("type", kind)),
     }
     if role is not None:
@@ -551,9 +676,7 @@ def _walk_addressable_blocks(
                         cell_id = str(cell.get("id") or f"{value.get('id', current_root)}.r{row_index}.c{col_index}")
                         cell_view = dict(cell)
                         cell_view.setdefault("id", cell_id)
-                        cell_view.setdefault(
-                            "type", "table_header" if cell.get("header") else "table_cell"
-                        )
+                        cell_view.setdefault("type", "table_header" if cell.get("header") else "table_cell")
                         cell_view.setdefault("position", col_index)
                         cell_view.setdefault("section_id", value.get("section_id"))
                         cell_view.setdefault("parent_block_id", value.get("id"))
@@ -623,8 +746,7 @@ def _text_value(value: Any) -> str:
     if kind == "image":
         return "\n".join(
             dict.fromkeys(
-                s for key in ("alt", "title", "caption", "credit")
-                if isinstance((s := value.get(key)), str) and s
+                s for key in ("alt", "title", "caption", "credit") if isinstance((s := value.get(key)), str) and s
             )
         )
     parts = []
@@ -644,8 +766,7 @@ def _text_value(value: Any) -> str:
 
 def _validate_type_filter(value: Any, name: str) -> None:
     if value is not None and (
-        not isinstance(value, (set, frozenset))
-        or any(not isinstance(item, str) for item in value)
+        not isinstance(value, (set, frozenset)) or any(not isinstance(item, str) for item in value)
     ):
         raise TypeError(f"{name} must be a set or frozenset of strings")
 
@@ -693,9 +814,7 @@ def _iter_top_blocks(document: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]
         yield from (block for block in blocks if isinstance(block, Mapping))
 
 
-def _walk_blocks(
-    value: Any, *, include_list_items: bool = False
-) -> Iterator[Mapping[str, Any]]:
+def _walk_blocks(value: Any, *, include_list_items: bool = False) -> Iterator[Mapping[str, Any]]:
     if isinstance(value, (list, tuple)):
         for item in value:
             yield from _walk_blocks(item, include_list_items=include_list_items)
@@ -727,4 +846,3 @@ def _walk_blocks(
                         for cell in row.get("cells", []):
                             if isinstance(cell, Mapping):
                                 yield from _walk_blocks(cell, include_list_items=include_list_items)
-

@@ -16,8 +16,8 @@ from .sentencex_adapter import (
     normalize_language,
     sentence_ranges,
 )
-from .traversal import LogicalBlock, iter_logical_blocks, logical_text
 from .tokenization import Tokenizer, add_token_counts
+from .traversal import LogicalBlock, iter_logical_blocks, logical_text
 
 _ANNOTATED_INLINE_TYPES = {
     "link": "link",
@@ -51,15 +51,43 @@ _READING_TIME_RE = re.compile(r"\b\d+\s*(?:min|minutes?)\s+read\b", re.I)
 _SHEBANG_RE = re.compile(r"^\s*#!\s*(.*?)\s*$")
 _FILENAME_COMMENT_RE = re.compile(r"^\s*(?:#|//|/\*)\s*[^\s]+\.(py|pyw|sh|bash|js|mjs|cjs|ts|rb|pl)\b", re.I)
 _CODE_FILENAME_LANGUAGES = {
-    "py": "python", "pyw": "python", "sh": "bash", "bash": "bash",
-    "js": "javascript", "mjs": "javascript", "cjs": "javascript",
-    "ts": "typescript", "rb": "ruby", "pl": "perl",
+    "py": "python",
+    "pyw": "python",
+    "sh": "bash",
+    "bash": "bash",
+    "js": "javascript",
+    "mjs": "javascript",
+    "cjs": "javascript",
+    "ts": "typescript",
+    "rb": "ruby",
+    "pl": "perl",
 }
 _MATHML_ATTRIBUTES = {
-    "accent", "accentunder", "alttext", "bevelled", "columnalign", "columnspan",
-    "display", "displaystyle", "encoding", "fence", "height", "id", "linethickness",
-    "lspace", "mathvariant", "movablelimits", "namespace", "rowalign", "rowspan",
-    "rspace", "scriptlevel", "separator", "stretchy", "width", "xmlns",
+    "accent",
+    "accentunder",
+    "alttext",
+    "bevelled",
+    "columnalign",
+    "columnspan",
+    "display",
+    "displaystyle",
+    "encoding",
+    "fence",
+    "height",
+    "id",
+    "linethickness",
+    "lspace",
+    "mathvariant",
+    "movablelimits",
+    "namespace",
+    "rowalign",
+    "rowspan",
+    "rspace",
+    "scriptlevel",
+    "separator",
+    "stretchy",
+    "width",
+    "xmlns",
 }
 
 
@@ -78,12 +106,8 @@ def structured_to_semantic_json(
     ``detailed=True`` retains the former offset-and-annotation schema (version 1)
     for consumers migrating from the initial experimental representation.
     """
-    if not isinstance(document, Mapping) or not isinstance(
-        document.get("blocks"), (list, tuple)
-    ):
-        raise TypeError(
-            "document must be a structured document mapping with a blocks list"
-        )
+    if not isinstance(document, Mapping) or not isinstance(document.get("blocks"), (list, tuple)):
+        raise TypeError("document must be a structured document mapping with a blocks list")
     if not isinstance(segment_sentences, bool) or not isinstance(detailed, bool):
         raise TypeError("segment_sentences and detailed must be bool values")
     if tokenizer is None and tokenizer_name is not None:
@@ -94,12 +118,8 @@ def structured_to_semantic_json(
         raise ValueError("document_id must be a non-empty string when provided")
     if detailed:
         if document_id is not None:
-            raise ValueError(
-                "document_id is supported by semantic schema v5; detailed=True returns schema v1"
-            )
-        return _detailed_projection(
-            document, language=language, segment_sentences=segment_sentences
-        )
+            raise ValueError("document_id is supported by semantic schema v5; detailed=True returns schema v1")
+        return _detailed_projection(document, language=language, segment_sentences=segment_sentences)
 
     metadata = copy.deepcopy(document.get("metadata", {}))
     if not isinstance(metadata, dict):
@@ -113,9 +133,7 @@ def structured_to_semantic_json(
             effective_language, source = normalize_language(requested_language)
             ensure_sentencex_available()
             if source == "fallback":
-                limitations.append(
-                    "Document language is missing; SentenceX used the deterministic English fallback."
-                )
+                limitations.append("Document language is missing; SentenceX used the deterministic English fallback.")
         except ValueError as exc:
             limitations.append(str(exc))
         # Dependency/import errors are intentionally explicit: no false claim of segmentation.
@@ -128,14 +146,8 @@ def structured_to_semantic_json(
             _migrate_block_metadata(block, metadata)
         if _semantic_exclusion_reason(
             block,
-            [
-                item.block
-                for item in logical_blocks[logical_index + 1 : logical_index + 5]
-            ],
-            [
-                item.block
-                for item in logical_blocks[max(0, logical_index - 12) : logical_index]
-            ],
+            [item.block for item in logical_blocks[logical_index + 1 : logical_index + 5]],
+            [item.block for item in logical_blocks[max(0, logical_index - 12) : logical_index]],
         ):
             continue
         credit = _image_credit_text(block) if kind == "text" else None
@@ -146,11 +158,7 @@ def structured_to_semantic_json(
                 blocks.append({"type": "credit", "text": credit})
             continue
         if kind == "text":
-            blocks.append(
-                _compact_paragraph(
-                    logical, effective_language, segment_sentences, warnings
-                )
-            )
+            blocks.append(_compact_paragraph(logical, effective_language, segment_sentences, warnings))
         elif kind in {"heading", "caption"}:
             text = logical_text(block) or ""
             annotations = _compact_inline_annotations(block, text, warnings, logical.index)
@@ -225,11 +233,7 @@ def _compact_paragraph(
     if enabled and language:
         try:
             links = [(a["start"], a["end"]) for a in annotations if a["type"] == "link"]
-            code = [
-                (a["start"], a["end"])
-                for a in annotations
-                if a["type"] in {"inline_code", "math"}
-            ]
+            code = [(a["start"], a["end"]) for a in annotations if a["type"] in {"inline_code", "math"}]
             sentence_spans = sentence_ranges(
                 text,
                 language,
@@ -275,9 +279,7 @@ def _compact_paragraph(
         "sentences": sentences,
         "_logical_text": text,
         "_sentence_plain_texts": [
-            text[span["start"] : span["end"]]
-            for span in sentence_spans
-            if span["end"] > span["start"]
+            text[span["start"] : span["end"]] for span in sentence_spans if span["end"] > span["start"]
         ],
         "_inline_hash_data": _inline_hash_data(annotations),
         "_inline_annotations": annotations,
@@ -313,8 +315,7 @@ def _link_records(
         sentence_positions = [
             index
             for index, span in enumerate(sentence_spans or (), 1)
-            if (start < span["end"] and end > span["start"])
-            or (start == end and span["start"] <= start <= span["end"])
+            if (start < span["end"] and end > span["start"]) or (start == end and span["start"] <= start <= span["end"])
         ]
         if len(sentence_positions) == 1:
             record["sentence_position"] = sentence_positions[0]
@@ -324,9 +325,7 @@ def _link_records(
     return records
 
 
-def _segment_additional_text(
-    blocks: list[dict[str, Any]], language: str, warnings: list[str]
-) -> None:
+def _segment_additional_text(blocks: list[dict[str, Any]], language: str, warnings: list[str]) -> None:
     """Store SentenceX boundaries for suitable non-paragraph prose units."""
 
     def segment(
@@ -348,9 +347,7 @@ def _segment_additional_text(
         links = [(a["start"], a["end"]) for a in annotations if a.get("type") == "link"]
         code = [(a["start"], a["end"]) for a in annotations if a.get("type") in {"inline_code", "math"}]
         try:
-            spans = sentence_ranges(
-                plain, language, links, code, split_multi_sentence_quotes=True
-            )
+            spans = sentence_ranges(plain, language, links, code, split_multi_sentence_quotes=True)
         except Exception as exc:
             warnings.append(
                 f"{block.get('type', 'text')} block sentence segmentation unavailable; complete text retained ({type(exc).__name__})."
@@ -361,8 +358,7 @@ def _segment_additional_text(
         if len(spans) < 2:
             return
         block[sentence_field] = [
-            _render_range(plain, annotations, span["start"], span["end"], warnings)
-            for span in spans
+            _render_range(plain, annotations, span["start"], span["end"], warnings) for span in spans
         ]
         block[plain_field] = [plain[span["start"] : span["end"]] for span in spans]
         block[spans_field] = spans
@@ -417,10 +413,7 @@ def _is_reading_time_category_metadata(block: Mapping[str, Any]) -> bool:
     time_positions = [
         index
         for index, child in enumerate(content)
-        if (
-            isinstance(child, str)
-            and _READING_TIME.fullmatch(child.strip())
-        )
+        if (isinstance(child, str) and _READING_TIME.fullmatch(child.strip()))
         or (
             isinstance(child, Mapping)
             and child.get("type") == "unknown"
@@ -433,24 +426,19 @@ def _is_reading_time_category_metadata(block: Mapping[str, Any]) -> bool:
 
     def contains_link(value: Any) -> bool:
         if isinstance(value, Mapping):
-            return value.get("type") == "link" or any(
-                contains_link(child) for child in value.values()
-            )
+            return value.get("type") == "link" or any(contains_link(child) for child in value.values())
         if isinstance(value, (list, tuple)):
             return any(contains_link(child) for child in value)
         return False
 
     return any(
-        abs(index - time_position) == 1
-        and contains_link(child)
+        abs(index - time_position) == 1 and contains_link(child)
         for time_position in time_positions
         for index, child in enumerate(content)
     )
 
 
-def _compact_atomic(
-    block: Mapping[str, Any], warnings: list[str]
-) -> dict[str, Any] | list[Any] | None:
+def _compact_atomic(block: Mapping[str, Any], warnings: list[str]) -> dict[str, Any] | list[Any] | None:
     kind = block.get("type", "unknown")
     if kind == "list":
         return _compact_list(block, warnings)
@@ -465,9 +453,7 @@ def _compact_atomic(
             annotations: list[dict[str, Any]] = []
             for part in parts:
                 plain = logical_text(part) or ""
-                part_annotations = _compact_inline_annotations(
-                    part, plain, warnings, 0
-                )
+                part_annotations = _compact_inline_annotations(part, plain, warnings, 0)
                 offset = sum(len(value) + 2 for value in plain_parts)
                 for annotation in part_annotations:
                     shifted = dict(annotation)
@@ -514,9 +500,7 @@ def _compact_atomic(
     if kind == "image":
         # Responsive candidates and dimensions remain in high-fidelity JSON.
         result = {
-            key: copy.deepcopy(block[key])
-            for key in ("type", "src", "src_omitted", "alt", "title")
-            if key in block
+            key: copy.deepcopy(block[key]) for key in ("type", "src", "src_omitted", "alt", "title") if key in block
         }
         if block.get("link_href"):
             result["link"] = copy.deepcopy(block["link_href"])
@@ -567,9 +551,7 @@ def _compact_list(block: Mapping[str, Any], warnings: list[str]) -> dict[str, An
     return result
 
 
-def _compact_table(
-    block: Mapping[str, Any], warnings: list[str]
-) -> dict[str, Any] | None:
+def _compact_table(block: Mapping[str, Any], warnings: list[str]) -> dict[str, Any] | None:
     rows = block.get("rows", [])
     matrix: list[list[str]] = []
     header_indexes: list[int] = []
@@ -600,9 +582,7 @@ def _compact_table(
         matrix.append(values)
     if not matrix:
         return {"type": "table", "variant": "simple", "headers": [], "rows": []}
-    if header_indexes and header_indexes != [header_indexes[0]] * len(
-        matrix[header_indexes[0]]
-    ):
+    if header_indexes and header_indexes != [header_indexes[0]] * len(matrix[header_indexes[0]]):
         # Header cells must form one complete header row.
         return None
     headers: list[str] | None = None
@@ -620,16 +600,12 @@ def _compact_table(
         result["headers"] = headers
     if block.get("caption"):
         caption_content = block["caption"]
-        caption_text = _plain_block(
-            {"type": "caption", "content": caption_content}, warnings
-        )
+        caption_text = _plain_block({"type": "caption", "content": caption_content}, warnings)
         result["caption"] = caption_text
     return result
 
 
-def _compact_complex_table(
-    block: Mapping[str, Any], warnings: list[str]
-) -> dict[str, Any]:
+def _compact_complex_table(block: Mapping[str, Any], warnings: list[str]) -> dict[str, Any]:
     """Keep complex table structure without embedding a second raw table node."""
     result: dict[str, Any] = {"type": "table", "variant": "complex", "rows": []}
     for row in block.get("rows", []):
@@ -637,9 +613,7 @@ def _compact_complex_table(
         if row.get("group"):
             compact_row["group"] = row["group"]
         for cell in row.get("cells", []):
-            compact_cell: dict[str, Any] = {
-                "blocks": _compact_embedded_sequence(cell.get("blocks", []), warnings)
-            }
+            compact_cell: dict[str, Any] = {"blocks": _compact_embedded_sequence(cell.get("blocks", []), warnings)}
             for key in ("header", "rowspan", "colspan", "headers"):
                 if key in cell and (key != "header" or cell[key]):
                     compact_cell[key] = copy.deepcopy(cell[key])
@@ -654,9 +628,7 @@ def _compact_complex_table(
     return result
 
 
-def _plain_block(
-    block: Mapping[str, Any], warnings: list[str] | None = None
-) -> str | None:
+def _plain_block(block: Mapping[str, Any], warnings: list[str] | None = None) -> str | None:
     kind = block.get("type")
     if kind in {"text", "heading", "caption"}:
         text = logical_text(block) or ""
@@ -668,9 +640,7 @@ def _plain_block(
     return None
 
 
-def _inline_annotations(
-    block: Mapping[str, Any], text: str, warnings: list[str], index: int
-) -> list[dict[str, Any]]:
+def _inline_annotations(block: Mapping[str, Any], text: str, warnings: list[str], index: int) -> list[dict[str, Any]]:
     flattened, annotations = _flatten_inline(block.get("content", ()))
     left = len(flattened) - len(flattened.lstrip(" \t\f\v\r"))
     right = len(flattened.rstrip(" \t\f\v\r"))
@@ -680,9 +650,7 @@ def _inline_annotations(
             annotation["start"] = min(max(annotation["start"], left), right) - left
             annotation["end"] = min(max(annotation["end"], left), right) - left
     if flattened != text:
-        warnings.append(
-            f"Block {index + 1}: inline formatting could not be aligned; plain text retained."
-        )
+        warnings.append(f"Block {index + 1}: inline formatting could not be aligned; plain text retained.")
         return []
     return annotations
 
@@ -722,13 +690,9 @@ def _compact_inline_annotations(
             mapped = _style_semantic_type(attrs.get("style"))
             retained = _compact_inline_attributes(tag, attrs)
             if mapped:
-                normalized.append(
-                    {**annotation, "type": mapped, "attributes": retained}
-                )
+                normalized.append({**annotation, "type": mapped, "attributes": retained})
             elif retained:
-                normalized.append(
-                    {**annotation, "type": "inline_unknown", "attributes": retained}
-                )
+                normalized.append({**annotation, "type": "inline_unknown", "attributes": retained})
             # Class names, testing hooks, layout and tracking attributes do not
             # create a semantic boundary for a presentation-only span.
             continue
@@ -788,11 +752,7 @@ def _style_semantic_type(style: Any) -> str | None:
         return "strong"
     if declarations.get("font-style") in {"italic", "oblique"}:
         return "emphasis"
-    decoration = (
-        declarations.get("text-decoration", "")
-        + " "
-        + declarations.get("text-decoration-line", "")
-    )
+    decoration = declarations.get("text-decoration", "") + " " + declarations.get("text-decoration-line", "")
     if "line-through" in decoration:
         return "deleted"
     return None
@@ -808,18 +768,12 @@ def _semantic_exclusion_reason(
         return "advertising_accessibility_label"
     if _is_byline_metadata_block(block):
         return "article_metadata_block"
-    if _is_related_products_label(block) and any(
-        _is_related_product_card(candidate) for candidate in following
-    ):
+    if _is_related_products_label(block) and any(_is_related_product_card(candidate) for candidate in following):
         return "related_products_label"
     if block.get("type") == "unknown":
         tag = str(block.get("tag", "")).lower()
         attrs = block.get("attributes", {})
-        classes = (
-            set(_class_tokens(attrs.get("class")))
-            if isinstance(attrs, Mapping)
-            else set()
-        )
+        classes = set(_class_tokens(attrs.get("class"))) if isinstance(attrs, Mapping) else set()
         if tag == "span" and "duration" in classes and _contains_clock_icon(block):
             return "reading_time_indicator"
         if (
@@ -849,15 +803,10 @@ def _is_advertisement_accessibility_label(block: Mapping[str, Any]) -> bool:
     if not isinstance(content, (list, tuple)) or len(content) != 1:
         return False
     wrapper = content[0]
-    if (
-        not isinstance(wrapper, Mapping)
-        or str(wrapper.get("tag", "")).lower() != "span"
-    ):
+    if not isinstance(wrapper, Mapping) or str(wrapper.get("tag", "")).lower() != "span":
         return False
     attrs = wrapper.get("attributes", {})
-    return isinstance(attrs, Mapping) and "screen-reader-text" in _class_tokens(
-        attrs.get("class")
-    )
+    return isinstance(attrs, Mapping) and "screen-reader-text" in _class_tokens(attrs.get("class"))
 
 
 def _in_related_products_group(preceding: list[Mapping[str, Any]]) -> bool:
@@ -889,9 +838,7 @@ def _is_related_products_label(block: Mapping[str, Any]) -> bool:
     if not isinstance(wrapper, Mapping) or wrapper.get("type") != "unknown":
         return False
     attrs = wrapper.get("attributes", {})
-    return str(
-        wrapper.get("tag", "")
-    ).lower() == "span" and "ab-title__pre" in _class_tokens(attrs.get("class"))
+    return str(wrapper.get("tag", "")).lower() == "span" and "ab-title__pre" in _class_tokens(attrs.get("class"))
 
 
 def _class_tokens(value: Any) -> list[str]:
@@ -904,17 +851,12 @@ def _is_related_product_card(block: Mapping[str, Any]) -> bool:
     if block.get("type") != "unknown" or str(block.get("tag", "")).lower() != "a":
         return False
     attrs = block.get("attributes", {})
-    return isinstance(attrs, Mapping) and "l-linkcard" in _class_tokens(
-        attrs.get("class")
-    )
+    return isinstance(attrs, Mapping) and "l-linkcard" in _class_tokens(attrs.get("class"))
 
 
 def _contains_clock_icon(block: Any) -> bool:
     if isinstance(block, Mapping):
-        if (
-            block.get("type") == "image"
-            and str(block.get("alt", "")).lower() == "clock icon"
-        ):
+        if block.get("type") == "image" and str(block.get("alt", "")).lower() == "clock icon":
             return True
         return any(_contains_clock_icon(value) for value in block.values())
     if isinstance(block, (list, tuple)):
@@ -958,9 +900,7 @@ def _image_credit_text(block: Mapping[str, Any]) -> str | None:
     return logical_text(block)
 
 
-def _compact_unknown(
-    block: Mapping[str, Any], warnings: list[str]
-) -> dict[str, Any] | None:
+def _compact_unknown(block: Mapping[str, Any], warnings: list[str]) -> dict[str, Any] | None:
     result: dict[str, Any] = {"type": "unknown"}
     tag = block.get("tag")
     if tag:
@@ -980,10 +920,7 @@ def _is_byline_metadata_block(block: Mapping[str, Any]) -> bool:
     if block.get("type") != "text":
         return False
     nodes = list(_walk_mappings(block.get("content", [])))
-    has_time_element = any(
-        str(node.get("tag", "")).lower() == "time"
-        for node in nodes
-    )
+    has_time_element = any(str(node.get("tag", "")).lower() == "time" for node in nodes)
     if not has_time_element:
         return False
     text = logical_text(block) or ""
@@ -1005,9 +942,9 @@ def _migrate_block_metadata(block: Mapping[str, Any], metadata: dict[str, Any]) 
         return
     nodes = list(_walk_mappings(block.get("content", [])))
     time_nodes = [
-        node for node in nodes
-        if str(node.get("tag", "")).lower() == "time"
-        and isinstance(node.get("attributes"), Mapping)
+        node
+        for node in nodes
+        if str(node.get("tag", "")).lower() == "time" and isinstance(node.get("attributes"), Mapping)
     ]
     for node in time_nodes:
         attrs = node["attributes"]
@@ -1039,31 +976,19 @@ def _migrate_block_metadata(block: Mapping[str, Any], metadata: dict[str, Any]) 
                 (
                     index
                     for index, child in enumerate(content)
-                    if isinstance(child, Mapping)
-                    and str(child.get("tag", "")).lower() == "time"
+                    if isinstance(child, Mapping) and str(child.get("tag", "")).lower() == "time"
                 ),
                 None,
             )
             if time_index is not None:
                 for child in reversed(content[:time_index]):
-                    if (
-                        not isinstance(child, Mapping)
-                        or str(child.get("tag", "")).lower() != "span"
-                    ):
+                    if not isinstance(child, Mapping) or str(child.get("tag", "")).lower() != "span":
                         continue
                     attrs = child.get("attributes", {})
-                    if (
-                        isinstance(attrs, Mapping)
-                        and str(attrs.get("aria-hidden", "")).lower() == "true"
-                    ):
+                    if isinstance(attrs, Mapping) and str(attrs.get("aria-hidden", "")).lower() == "true":
                         continue
                     name = _mathml_plain_text(child).strip()
-                    if (
-                        name
-                        and len(name) <= 100
-                        and not _READING_TIME_RE.search(name)
-                        and name not in {"•", "|", "·"}
-                    ):
+                    if name and len(name) <= 100 and not _READING_TIME_RE.search(name) and name not in {"•", "|", "·"}:
                         metadata["author"] = [name]
                         break
 
@@ -1216,11 +1141,15 @@ def _serialize_mathml(node: Mapping[str, Any]) -> str:
         for key, value in attrs.items()
     )
     content = node.get("content", [])
-    children = "".join(
-        html_lib.escape(child) if isinstance(child, str) else _serialize_mathml(child)
-        for child in content
-        if isinstance(child, (str, Mapping))
-    ) if isinstance(content, (list, tuple)) else ""
+    children = (
+        "".join(
+            html_lib.escape(child) if isinstance(child, str) else _serialize_mathml(child)
+            for child in content
+            if isinstance(child, (str, Mapping))
+        )
+        if isinstance(content, (list, tuple))
+        else ""
+    )
     return f"<{tag}{attr_text}>{children}</{tag}>"
 
 
@@ -1300,9 +1229,7 @@ def _is_transparent_wrapper(block: Mapping[str, Any]) -> bool:
 
 def _compact_link(block: Mapping[str, Any], warnings: list[str]) -> Any:
     attrs = block.get("attributes", {})
-    href = block.get("href") or (
-        attrs.get("href") if isinstance(attrs, Mapping) else None
-    )
+    href = block.get("href") or (attrs.get("href") if isinstance(attrs, Mapping) else None)
     raw_content = block.get("content", [])
     children = _compact_embedded_sequence(raw_content, warnings)
     retained_attrs = _semantic_attributes(attrs)
@@ -1317,12 +1244,7 @@ def _compact_link(block: Mapping[str, Any], warnings: list[str]) -> Any:
         if children:
             result["content"] = children
         return result
-    if (
-        href
-        and len(children) == 1
-        and isinstance(children[0], Mapping)
-        and children[0].get("type") == "image"
-    ):
+    if href and len(children) == 1 and isinstance(children[0], Mapping) and children[0].get("type") == "image":
         image = children[0]
         image["link"] = href
         return image
@@ -1331,14 +1253,8 @@ def _compact_link(block: Mapping[str, Any], warnings: list[str]) -> Any:
         result["url"] = href
     if isinstance(attrs, Mapping) and attrs.get("aria-label"):
         result["aria_label"] = attrs["aria-label"]
-    if (
-        len(children) == 1
-        and isinstance(children[0], Mapping)
-        and children[0].get("type") == "paragraph"
-    ):
-        result["text"] = children[0].get(
-            "text", " ".join(children[0].get("sentences", []))
-        )
+    if len(children) == 1 and isinstance(children[0], Mapping) and children[0].get("type") == "paragraph":
+        result["text"] = children[0].get("text", " ".join(children[0].get("sentences", [])))
     elif len(children) == 1 and isinstance(children[0], str):
         result["text"] = children[0]
     elif children:
@@ -1346,9 +1262,7 @@ def _compact_link(block: Mapping[str, Any], warnings: list[str]) -> Any:
     return result
 
 
-def _compact_audio(
-    block: Mapping[str, Any], warnings: list[str]
-) -> dict[str, Any] | None:
+def _compact_audio(block: Mapping[str, Any], warnings: list[str]) -> dict[str, Any] | None:
     attrs = block.get("attributes", {})
     sources: list[dict[str, Any]] = []
     if isinstance(attrs, Mapping) and attrs.get("src"):
@@ -1367,9 +1281,7 @@ def _compact_audio(
         meaningful_content = [
             item
             for item in content
-            if item.get("type") not in {"unknown", "hard_break"}
-            or item.get("text")
-            or item.get("src")
+            if item.get("type") not in {"unknown", "hard_break"} or item.get("text") or item.get("src")
         ]
         if not meaningful_content:
             return None
@@ -1379,9 +1291,7 @@ def _compact_audio(
         for key in ("controls", "loop", "muted", "title", "aria-label"):
             value = attrs.get(key)
             if value not in (None, False, ""):
-                result["aria_label" if key == "aria-label" else key] = copy.deepcopy(
-                    value
-                )
+                result["aria_label" if key == "aria-label" else key] = copy.deepcopy(value)
     return result
 
 
@@ -1482,9 +1392,7 @@ def _compact_embedded(block: Any, warnings: list[str]) -> Any:
             "type": "text",
             "text": _render_range(text, annotations, 0, len(text), warnings),
         }
-    if kind == "link" or (
-        kind == "unknown" and str(block.get("tag", "")).lower() == "a"
-    ):
+    if kind == "link" or (kind == "unknown" and str(block.get("tag", "")).lower() == "a"):
         return _compact_link(block, warnings)
     if kind == "unknown" and str(block.get("tag", "")).lower() == "audio":
         return _compact_audio(block, warnings)
@@ -1544,12 +1452,14 @@ def _flatten_inline(value: Any) -> tuple[str, list[dict[str, Any]]]:
             s = _mathml_plain_text(item)
             parts.append(s)
             position += len(s)
-            annotations.append({
-                "type": "math",
-                "start": start,
-                "end": position,
-                **math_data,
-            })
+            annotations.append(
+                {
+                    "type": "math",
+                    "start": start,
+                    "end": position,
+                    **math_data,
+                }
+            )
             return
         elif "content" in item:
             visit(item["content"])
@@ -1616,9 +1526,7 @@ def _render_range(
                 src = ann.get("src") or ""
                 alt = _escape_markdown(str(ann.get("alt", "")))
                 image = f"![{alt}]({src})"
-                out.append(
-                    f"[{image}]({ann['link_href']})" if ann.get("link_href") else image
-                )
+                out.append(f"[{image}]({ann['link_href']})" if ann.get("link_href") else image)
 
     for left, right in zip(points, points[1:]):
         emit_zero(left)
@@ -1677,9 +1585,7 @@ def _escape_markdown(value: str) -> str:
 
 
 def _code_span(value: str) -> str:
-    fence = "`" * (
-        max((len(m.group()) for m in re.finditer(r"`+", value)), default=0) + 1
-    )
+    fence = "`" * (max((len(m.group()) for m in re.finditer(r"`+", value)), default=0) + 1)
     pad = " " if value.startswith("`") or value.endswith("`") else ""
     return f"{fence}{pad}{value}{pad}{fence}"
 
@@ -1724,24 +1630,14 @@ def _detailed_projection(
         if kind == "text":
             text = logical_text(block) or ""
             anns = _inline_annotations(block, text, warnings, logical.index)
-            status = (
-                "not_requested"
-                if not segment_sentences
-                else "unsupported_language"
-                if not lang
-                else "segmented"
-            )
+            status = "not_requested" if not segment_sentences else "unsupported_language" if not lang else "segmented"
             try:
                 spans = (
                     sentence_ranges(
                         text,
                         lang or "en",
                         [(a["start"], a["end"]) for a in anns if a["type"] == "link"],
-                        [
-                            (a["start"], a["end"])
-                            for a in anns
-                            if a["type"] == "inline_code"
-                        ],
+                        [(a["start"], a["end"]) for a in anns if a["type"] == "inline_code"],
                     )
                     if segment_sentences and lang
                     else []
@@ -1765,11 +1661,7 @@ def _detailed_projection(
                     {
                         "type": "transparent_wrapper",
                         "tag": w.get("tag"),
-                        **(
-                            {"attributes": copy.deepcopy(w["attributes"])}
-                            if w.get("attributes")
-                            else {}
-                        ),
+                        **({"attributes": copy.deepcopy(w["attributes"])} if w.get("attributes") else {}),
                     }
                     for w in logical.wrappers
                 ]
@@ -1787,11 +1679,7 @@ def _detailed_projection(
                     {
                         "type": "transparent_wrapper",
                         "tag": w.get("tag"),
-                        **(
-                            {"attributes": copy.deepcopy(w["attributes"])}
-                            if w.get("attributes")
-                            else {}
-                        ),
+                        **({"attributes": copy.deepcopy(w["attributes"])} if w.get("attributes") else {}),
                     }
                     for w in logical.wrappers
                 ]

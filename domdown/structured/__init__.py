@@ -4,20 +4,19 @@ This module is experimental; its schema is versioned independently from
 DomDown's existing Markdown output.
 """
 
-from .models import SCHEMA_VERSION, StructuredDocument
-from .pipeline import html_to_json
-from .pipeline import html_to_semantic_json
 from .consumption import (
     get_block,
     get_sentence,
     get_text_unit,
-    iter_complements,
     iter_blocks,
+    iter_complements,
+    iter_links,
     iter_paragraphs,
     iter_sentences,
     iter_text_units,
-    iter_links,
 )
+from .models import SCHEMA_VERSION, StructuredDocument
+from .pipeline import html_to_json, html_to_semantic_json
 from .semantic import structured_to_semantic_json
 from .traversal import LogicalBlock, iter_logical_blocks, logical_text
 

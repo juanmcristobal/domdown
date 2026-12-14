@@ -33,9 +33,7 @@ def normalize_language(language: str | None) -> tuple[str, str]:
         return "en", "fallback"
     primary = language.strip().replace("_", "-").split("-", 1)[0].lower()
     if not re.fullmatch(r"[a-z]{2,3}", primary):
-        raise ValueError(
-            f"Unsupported language identifier {language!r}; expected a BCP-47 language tag."
-        )
+        raise ValueError(f"Unsupported language identifier {language!r}; expected a BCP-47 language tag.")
     return primary, "metadata"
 
 
@@ -68,29 +66,14 @@ def sentence_ranges(
     previous_end = 0
     for boundary in boundaries:
         if not isinstance(boundary, Mapping):
-            raise SentenceSegmentationError(
-                "SentenceX returned a boundary with an unexpected shape."
-            )
+            raise SentenceSegmentationError("SentenceX returned a boundary with an unexpected shape.")
         start = boundary.get("start_index")
         end = boundary.get("end_index")
         sentence = boundary.get("text")
-        if (
-            not isinstance(start, int)
-            or not isinstance(end, int)
-            or not isinstance(sentence, str)
-        ):
-            raise SentenceSegmentationError(
-                "SentenceX returned invalid sentence offsets."
-            )
-        if (
-            start < previous_end
-            or end < start
-            or end > len(text)
-            or segmentation_text[start:end] != sentence
-        ):
-            raise SentenceSegmentationError(
-                "SentenceX offsets did not align exactly with the original paragraph text."
-            )
+        if not isinstance(start, int) or not isinstance(end, int) or not isinstance(sentence, str):
+            raise SentenceSegmentationError("SentenceX returned invalid sentence offsets.")
+        if start < previous_end or end < start or end > len(text) or segmentation_text[start:end] != sentence:
+            raise SentenceSegmentationError("SentenceX offsets did not align exactly with the original paragraph text.")
         previous_end = end
 
         # SentenceX includes the whitespace after a boundary in its segment.
@@ -104,9 +87,7 @@ def sentence_ranges(
             ranges.append({"start": sentence_start, "end": sentence_end})
 
     if text.strip() and not ranges:
-        raise SentenceSegmentationError(
-            "SentenceX returned no alignable sentence ranges for non-empty text."
-        )
+        raise SentenceSegmentationError("SentenceX returned no alignable sentence ranges for non-empty text.")
     return ranges
 
 
@@ -138,10 +119,7 @@ def _split_multi_sentence_quotations(
             if end < 0:
                 break
             quote_end = end + len(closing)
-            if any(
-                start < prev_end and quote_end > prev_start
-                for prev_start, prev_end in claimed
-            ):
+            if any(start < prev_end and quote_end > prev_start for prev_start, prev_end in claimed):
                 cursor = quote_end
                 continue
             if any(
@@ -222,13 +200,9 @@ def _protect_structured_punctuation(
     matches = [
         (start, end)
         for start, end in known_link_ranges
-        if 0 <= start < end <= len(text)
-        and re.match(r"(?i)^(?:https?://|www\.)", text[start:end])
+        if 0 <= start < end <= len(text) and re.match(r"(?i)^(?:https?://|www\.)", text[start:end])
     ]
-    matches.extend(
-        (match.start(), match.end())
-        for match in re.finditer(r"(?i)\b(?:https?://|www\.)[^\s<>]+", text)
-    )
+    matches.extend((match.start(), match.end()) for match in re.finditer(r"(?i)\b(?:https?://|www\.)[^\s<>]+", text))
     periods: set[int] = set()
     for start, end in matches:
         while end > start and text[end - 1] in ".,;:!?)]}":
@@ -236,23 +210,15 @@ def _protect_structured_punctuation(
         periods.update(index for index in range(start, end) if text[index] == ".")
     for start, end in inline_code_ranges:
         if 0 <= start <= end <= len(text):
-            periods.update(
-                index for index in range(start, end) if text[index] in ".?!¿¡。！？"
-            )
+            periods.update(index for index in range(start, end) if text[index] in ".?!¿¡。！？")
     if not periods:
         return text
     sentinel = next(
-        (
-            chr(codepoint)
-            for codepoint in range(0xE000, 0xF900)
-            if chr(codepoint) not in text
-        ),
+        (chr(codepoint) for codepoint in range(0xE000, 0xF900) if chr(codepoint) not in text),
         None,
     )
     if sentinel is None:
         raise SentenceSegmentationError(
             "Could not choose a collision-free temporary marker for protected inline content."
         )
-    return "".join(
-        sentinel if index in periods else char for index, char in enumerate(text)
-    )
+    return "".join(sentinel if index in periods else char for index, char in enumerate(text))
