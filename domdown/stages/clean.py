@@ -47,13 +47,30 @@ class CleanStage:
                 root = body
                 preserve_chrome = True
                 strategy = "javascript-shell-body-fallback"
-        context.extraction_metrics = {"before": _content_metrics(root)}
+        metrics_before = _content_metrics(root)
+        context.extraction_metrics = {"before": metrics_before}
+        original_root = deepcopy(root) if metrics_before.get("words", 0) >= 10 else None
+        if original_root is not None:
+            _copy_node_ids(root, original_root, context.node_ids)
         root = clean_root(
             root,
             context.options.remove_selectors or DEFAULT_REMOVE_SELECTORS,
             SKIP_TAGS,
             preserve_chrome=preserve_chrome,
         )
+        words_after_cleanup = _content_metrics(root).get("words", 0)
+        if original_root is not None and words_after_cleanup <= 1 and not context.options.remove_selectors:
+            root = _fallback_to_original_content(original_root)
+            root = clean_root(
+                root,
+                (),
+                SKIP_TAGS,
+                preserve_chrome=True,
+            )
+            strategy = "cleanup-content-loss-fallback"
+            context.warnings.append(
+                "Cleanup removed nearly all selected text; returned the original article content without default extraction filters"
+            )
         context.document = root
         context.selected_root_id = context.node_ids.get(id(root))
         context.selected_strategy = strategy
@@ -62,6 +79,7 @@ class CleanStage:
         _add_retention_ratio(context.extraction_metrics)
         context.cleaned_html = str(root)
         return context
+
 
     def _apply_criteria(self, context: PipelineContext, criteria: ExtractionCriteria) -> PipelineContext:
         document = context.document
@@ -344,6 +362,28 @@ class CleanStage:
         context.extraction_metrics["after"] = _content_metrics(root, include_words=False)
         _add_retention_ratio(context.extraction_metrics)
         return context
+
+
+def _copy_node_ids(source: Tag, copied: Tag, node_ids: dict[int, int]) -> None:
+    """Keep prepared-DOM addresses when a selected root needs cleanup rollback."""
+
+    source_nodes = [source, *source.find_all(True)]
+    copied_nodes = [copied, *copied.find_all(True)]
+    for source_node, copied_node in zip(source_nodes, copied_nodes, strict=True):
+        node_id = node_ids.get(id(source_node))
+        if node_id is not None:
+            node_ids[id(copied_node)] = node_id
+
+
+def _fallback_to_original_content(root: Tag) -> Tag:
+    """Prefer a semantic article subtree; otherwise return the selected root."""
+
+    candidates = [node for node in root.find_all("article") if _content_metrics(node).get("words", 0) >= 10]
+    if root.name == "article" and _content_metrics(root).get("words", 0) >= 10:
+        candidates.append(root)
+    if not candidates:
+        return root
+    return max(candidates, key=lambda node: _content_metrics(node).get("words", 0))
 
 
 def _find_node_by_id(document, node_ids, wanted):
