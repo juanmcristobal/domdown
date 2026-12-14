@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from domdown import DomdownOptions, html_to_markdown
 from domdown._constants.selectors import CONTENT_SELECTORS_FALLBACK, ROOT_SELECTORS
 

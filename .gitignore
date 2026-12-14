@@ -105,3 +105,6 @@ ENV/
 .vscode/
 .idea/
 .tmp/
+
+# Local development audits and generated corpus artifacts
+/audits/

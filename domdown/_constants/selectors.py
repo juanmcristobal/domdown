@@ -61,6 +61,7 @@ DEFAULT_REMOVE_SELECTORS = (
     ".mobile-share",
     "a[href='#main']",
     "a[href='#content']",
+    ".skip-links",
     ".post-head",
     ".post-header",
     ".post-badge",

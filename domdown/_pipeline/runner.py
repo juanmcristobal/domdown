@@ -61,73 +61,12 @@ class HtmlToMarkdownPipeline:
     ) -> HtmlToMarkdownResult:
         """Run the configured pipeline over raw HTML and return the result."""
 
-        extraction_criteria = ExtractionCriteria.from_json(criteria) if criteria is not None else None
-        criteria_source = "explicit" if extraction_criteria is not None else "discover"
+        context, next_stage_index = self._prepare_context(html, criteria)
+        extraction_criteria = context.extraction_criteria
         document_sha256 = hashlib.sha256(html.encode("utf-8")).hexdigest()
-        if (
-            extraction_criteria is not None
-            and extraction_criteria.has_recorded_replay
-            and (
-                extraction_criteria.document_sha256 != document_sha256
-                or extraction_criteria.domdown_version != DOMDOWN_VERSION
-            )
-        ):
-            raise CriteriaError("Recorded extraction criteria require the same HTML and DomDown version")
-        context = PipelineContext(
-            html=html,
-            options=self.options or DomdownOptions(),
-            extraction_criteria=extraction_criteria,
-            extraction_plan=ExtractionPlan(extraction_criteria) if extraction_criteria is not None else None,
-        )
-        if extraction_criteria is not None and not extraction_criteria.replayable:
-            context.warnings.extend(
-                f"Criteria replay is not guaranteed: {limitation}" for limitation in extraction_criteria.limitations
-            )
-        for stage in self.stages:
+        for stage in self.stages[next_stage_index:]:
             context = stage.run(context)
-            stage_name = getattr(stage, "name", "")
-            if stage_name == "prepare":
-                context.node_refs = list(context.document.find_all(True))
-                context.node_ids = {id(node): index for index, node in enumerate(context.node_refs, start=1)}
-                context.node_descriptors = {
-                    context.node_ids[id(node)]: {
-                        "tag": node.name,
-                        "id": str(node.get("id")) if node.get("id") is not None else None,
-                        "classes": [str(value) for value in (node.get("class") or ())],
-                    }
-                    for node in context.node_refs
-                }
-                context.matched_adapters = self.adapter_registry.matching(context)
-                for adapter in context.matched_adapters:
-                    limitation_hook = getattr(adapter, "criteria_limitations", None)
-                    if limitation_hook is not None:
-                        context.reproducibility_limitations.extend(limitation_hook(context))
-                site_criteria = criteria_for_document(context.document)
-                if extraction_criteria is None:
-                    if site_criteria is not None:
-                        extraction_criteria = site_criteria
-                        context.extraction_criteria = site_criteria
-                        context.extraction_plan = ExtractionPlan(site_criteria)
-                        context.criteria_source = "site"
-                        criteria_source = "site"
-                        context.site_criteria_scope = True
-                elif site_criteria is not None and _same_selector_operations(extraction_criteria, site_criteria):
-                    context.site_criteria_scope = True
-                    if extraction_criteria.has_recorded_replay:
-                        context.criteria_source = "site"
-                if extraction_criteria is None:
-                    context = self.adapter_registry.preprocess(context)
-                elif extraction_criteria.has_recorded_replay:
-                    context = self.adapter_registry.preprocess_for_criteria(context)
-                    _apply_recorded_adapter_removals(context, extraction_criteria.adapter_removed_node_ids)
-            elif stage_name == "metadata":
-                context = self.adapter_registry.refine_metadata(context)
-            elif stage_name == "clean" and (
-                extraction_criteria is None
-                or (not extraction_criteria.has_recorded_replay and context.selector_apply_shared_cleanup)
-            ):
-                context = self.adapter_registry.post_clean(context)
-            elif stage_name == "postprocess" and (
+            if getattr(stage, "name", "") == "postprocess" and (
                 extraction_criteria is None
                 or extraction_criteria.has_recorded_replay
                 or context.selector_apply_shared_cleanup
@@ -315,6 +254,93 @@ class HtmlToMarkdownPipeline:
             criteria=criteria_result,
             trace=trace_result,
         )
+
+    def _prepare_context(
+        self,
+        html: str,
+        criteria: ExtractionCriteria | dict | str | None = None,
+    ) -> tuple[PipelineContext, int]:
+        """Run shared HTML preparation through URL preservation, before rendering.
+
+        Structured extraction uses this boundary to consume the prepared DOM
+        without invoking Markdown rendering. The Markdown path calls the same
+        helper, preserving the existing stage order and adapter behavior.
+        """
+
+        extraction_criteria = ExtractionCriteria.from_json(criteria) if criteria is not None else None
+        document_sha256 = hashlib.sha256(html.encode("utf-8")).hexdigest()
+        if (
+            extraction_criteria is not None
+            and extraction_criteria.has_recorded_replay
+            and (
+                extraction_criteria.document_sha256 != document_sha256
+                or extraction_criteria.domdown_version != DOMDOWN_VERSION
+            )
+        ):
+            raise CriteriaError("Recorded extraction criteria require the same HTML and DomDown version")
+        context = PipelineContext(
+            html=html,
+            options=self.options or DomdownOptions(),
+            extraction_criteria=extraction_criteria,
+            extraction_plan=ExtractionPlan(extraction_criteria) if extraction_criteria is not None else None,
+            criteria_source="explicit" if extraction_criteria is not None else "discover",
+        )
+        if extraction_criteria is not None and not extraction_criteria.replayable:
+            context.warnings.extend(
+                f"Criteria replay is not guaranteed: {limitation}" for limitation in extraction_criteria.limitations
+            )
+        for index, stage in enumerate(self.stages):
+            if getattr(stage, "name", "") == "markdown":
+                return context, index
+            context = stage.run(context)
+            stage_name = getattr(stage, "name", "")
+            if stage_name == "prepare":
+                context.node_refs = list(context.document.find_all(True))
+                context.node_ids = {id(node): node_index for node_index, node in enumerate(context.node_refs, start=1)}
+                context.node_descriptors = {
+                    context.node_ids[id(node)]: {
+                        "tag": node.name,
+                        "id": str(node.get("id")) if node.get("id") is not None else None,
+                        "classes": [str(value) for value in (node.get("class") or ())],
+                    }
+                    for node in context.node_refs
+                }
+                context.matched_adapters = self.adapter_registry.matching(context)
+                for adapter in context.matched_adapters:
+                    limitation_hook = getattr(adapter, "criteria_limitations", None)
+                    if limitation_hook is not None:
+                        context.reproducibility_limitations.extend(limitation_hook(context))
+                site_criteria = criteria_for_document(context.document)
+                if extraction_criteria is None:
+                    if site_criteria is not None:
+                        extraction_criteria = site_criteria
+                        context.extraction_criteria = site_criteria
+                        context.extraction_plan = ExtractionPlan(site_criteria)
+                        context.criteria_source = "site"
+                        context.site_criteria_scope = True
+                elif site_criteria is not None and _same_selector_operations(extraction_criteria, site_criteria):
+                    context.site_criteria_scope = True
+                    if extraction_criteria.has_recorded_replay:
+                        context.criteria_source = "site"
+                if extraction_criteria is None:
+                    context = self.adapter_registry.preprocess(context)
+                elif extraction_criteria.has_recorded_replay:
+                    context = self.adapter_registry.preprocess_for_criteria(context)
+                    _apply_recorded_adapter_removals(context, extraction_criteria.adapter_removed_node_ids)
+            elif stage_name == "metadata":
+                context = self.adapter_registry.refine_metadata(context)
+            elif stage_name == "clean" and (
+                extraction_criteria is None
+                or (not extraction_criteria.has_recorded_replay and context.selector_apply_shared_cleanup)
+            ):
+                context = self.adapter_registry.post_clean(context)
+            elif stage_name == "postprocess" and (
+                extraction_criteria is None
+                or extraction_criteria.has_recorded_replay
+                or context.selector_apply_shared_cleanup
+            ):
+                context = self.adapter_registry.postprocess(context)
+        return context, len(self.stages)
 
 
 def _node_selector(node) -> str | None:

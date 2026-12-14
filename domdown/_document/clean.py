@@ -79,6 +79,13 @@ def clean_root(
                 continue
             if _is_within_preserved_block(node):
                 continue
+            if node.find_parent("h1", class_="story-title") is not None:
+                continue
+            classes = node.get("class") or ()
+            if node.name.lower() == "h1" and "story-title" in classes:
+                # This exact structure is the source document's primary h1;
+                # its text may resemble a generic article-feed title.
+                continue
             if node.get("data-domdown-primary-title") == "true":
                 if node.parent is root:
                     _remove_pre_title_navigation(node, root)
@@ -149,6 +156,12 @@ def _default_remove_matches(root: Tag) -> list[Tag]:
         classes = raw_classes if isinstance(raw_classes, (list, tuple)) else str(raw_classes).split()
         class_value = " ".join(str(value) for value in classes)
         identifier = str(node.get("id") or "")
+        if node.get("data-domdown-primary-title") == "true":
+            continue
+        # A page's actual h1 remains document content even when the site uses
+        # the generic ``story-title`` class that is otherwise treated as chrome.
+        if node.name.lower() == "h1" and "story-title" in classes:
+            continue
         rel = node.get("rel") or ()
         rel_value = " ".join(str(value) for value in rel) if isinstance(rel, (list, tuple)) else str(rel)
         href = node.get("href")
@@ -176,6 +189,8 @@ def _looks_like_noise(node: Tag, text_getter: Callable[[], str] | None = None) -
     classes = node.get("class") or ()
     if not isinstance(classes, (list, tuple)):
         classes = (str(classes),)
+    if node.name.lower() == "h1" and "story-title" in classes:
+        return False
     identifier = str(node.get("id", "")).lower()
     tokens = _noise_tokens(classes, identifier)
     if tokens & set(NOISE_MARKERS):
@@ -306,6 +321,13 @@ def _mark_detached_article_title(root: Tag) -> None:
 
     headings = root.find_all("h1")
     for heading in headings:
+        classes = heading.get("class") or ()
+        if "story-title" in classes:
+            current: Tag | None = heading
+            while current is not None and current is not root:
+                current["data-domdown-primary-title"] = "true"
+                current = current.parent if isinstance(current.parent, Tag) else None
+            return
         title_branch: Tag = heading
         while isinstance(title_branch.parent, Tag) and title_branch.parent is not root:
             title_branch = title_branch.parent

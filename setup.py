@@ -37,7 +37,7 @@ setup(
         "Programming Language :: Python :: 3.12",
         "Programming Language :: Python :: 3.13",
     ],
-    description="extracts the main content from web pages and returns cleaned HTML, optional markdown, and structured metadata.",
+    description="Extract article content from HTML as Markdown and structured JSON.",
     entry_points={
         "console_scripts": [
             "domdown=domdown.cli:main",
@@ -45,15 +45,19 @@ setup(
     },
     extras_require={
         "dev": DEV_REQUIRED,
+        "sentencex": ["sentencex>=1.0.38,<2"],
+        "tokens": ["tiktoken>=0.9,<1"],
     },
     install_requires=REQUIRED,
     long_description=f"{README}\n\n{HISTORY}",
     long_description_content_type="text/markdown",
     include_package_data=True,
     keywords="domdown",
+    license="MIT",
+    license_files=["LICENSE"],
     name="domdown",
     packages=find_packages(include=["domdown", "domdown.*"]),
     url="https://github.com/juanmcristobal/domdown",
-    version='0.3.11',
+    version='0.4.0',
     zip_safe=False,
 )

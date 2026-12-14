@@ -1,5 +1,19 @@
 # History
 
+## 0.4.0 (2026-12-14)
+
+* Add experimental high-fidelity structured JSON and semantic JSON v5 APIs
+  while preserving the HTML-to-Markdown interface.
+* Add optional local SentenceX sentence segmentation and optional local
+  tokenizer counts, with deterministic document/block/sentence identifiers,
+  hashes, section references, and inline-link retrieval.
+* Expose role-independent text units and structural/token filters for
+  downstream document processing; Domdown does not extract claims.
+* Keep SentenceX and tokenization optional. DuckDB, S3/MinIO, and Ingestra
+  remain downstream integrations.
+* Document the semantic schema, hashing policy, optional dependencies, and
+  migration notes. Preserve semantic schema v5 and hashing policy v1.
+
 
 ## 0.3.9 (2026-11-19)
 
