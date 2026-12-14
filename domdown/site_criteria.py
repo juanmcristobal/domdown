@@ -56,6 +56,7 @@ _SITE_RULES_BY_HOST: dict[str, dict[str, list[str]]] = {
             "div.single-article__excerpt",
             "div.single-article__meta",
             "footer.single-article__footer",
+            ".single-article__content-inner .ad",
             "[class*='share']",
         ],
         "unwrap": [],

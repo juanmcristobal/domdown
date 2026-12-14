@@ -34,7 +34,12 @@ class PrepareDocumentStage:
 
     def run(self, context: PipelineContext) -> PipelineContext:
         document = context.document
-        if not isinstance(document, (BeautifulSoup, Tag)) or not _is_github_document(document):
+        if not isinstance(document, (BeautifulSoup, Tag)):
+            return context
+        if _is_checkpoint_document(document):
+            _remove_checkpoint_page_controls(document)
+            return context
+        if not _is_github_document(document):
             return context
         context.options = replace(context.options, base_url=context.options.base_url or GITHUB_BASE_URL)
         route = _github_route(document)
@@ -47,6 +52,30 @@ class PrepareDocumentStage:
                 )
             _expand_release_assets(document, context.options.base_url or GITHUB_BASE_URL)
         return context
+
+
+def _is_checkpoint_document(document: Tag) -> bool:
+    """Identify the Check Point pages with known in-article navigation controls."""
+
+    url = _canonical_or_og_url(document)
+    try:
+        hostname = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return False
+    return hostname == "research.checkpoint.com"
+
+
+def _remove_checkpoint_page_controls(document: Tag) -> None:
+    """Remove structurally identified back-navigation controls from Check Point."""
+
+    for node in list(document.select("div.back-to-top")):
+        if node.find("a", href="#single-post") is not None:
+            node.decompose()
+    editorial_index_links = {"/latest-publications/", "/intelligence-reports/"}
+    for node in list(document.select("div.button-wrap.center")):
+        link = node.find("a", class_="button")
+        if link is not None and link.get("href") in editorial_index_links:
+            node.decompose()
 
 
 def _is_github_document(document: Tag) -> bool:

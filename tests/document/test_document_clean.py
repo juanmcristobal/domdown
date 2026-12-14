@@ -4,7 +4,7 @@ from bs4 import BeautifulSoup
 
 from domdown import html_to_markdown
 from domdown._constants import DEFAULT_REMOVE_SELECTORS, SKIP_TAGS
-from domdown._document import choose_root, clean_root, parse_html
+from domdown._document import clean_root, parse_html
 from domdown._document.clean import (
     _is_small_structural_block,
     _looks_like_about_block,
