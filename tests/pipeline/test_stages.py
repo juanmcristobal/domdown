@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import pytest
 from bs4 import BeautifulSoup
+import pytest
 
 from domdown._core import DomdownOptions, HtmlMetadata, PipelineContext
 from domdown.stages import (
@@ -211,6 +211,56 @@ def test_clean_stage_keeps_full_page_when_the_selected_root_is_only_a_javascript
     assert "This app needs JavaScript to run" not in context.cleaned_html
     assert "Utilities Subscriptions Downloads" in context.cleaned_html
     assert "Security Advisories" in context.cleaned_html
+
+
+def test_clean_stage_restores_article_when_cleanup_removes_all_selected_text(monkeypatch) -> None:
+    html = """
+    <html><body><main>
+      <img class="search-mobile" src="/search.png">
+      <div class="container-divider"></div>
+      <div class="container"><div class="article-container">
+        <article class="article">
+          <section class="article-info">
+            <div class="article-content"><div class="article-body">
+              <h2>What happened?</h2>
+              <p>A limited number of users were impacted by this incident. The affected
+              downloads were removed, and the company released a security update. Users
+              should install the update and run a full security scan.</p>
+            </div></div>
+          </section>
+        </article>
+      </div></div>
+    </main></body></html>
+    """
+
+    soup = BeautifulSoup(html, "lxml")
+    context = PipelineContext(html=html, options=DomdownOptions(emit_frontmatter=False), document=soup)
+    context.node_ids = {id(node): index for index, node in enumerate(soup.find_all(True), start=1)}
+    monkeypatch.setattr("domdown.stages.clean.choose_root", lambda document, _prefer: document.main)
+
+    result = CleanStage().run(context)
+
+    assert result.document is not None
+    assert "A limited number of users were impacted by this incident." in result.document.get_text(" ", strip=True)
+    assert "security scan" in result.document.get_text(" ", strip=True)
+    assert result.selected_strategy == "cleanup-content-loss-fallback"
+    assert result.selected_root_id is not None
+    assert any("returned the original article content" in warning for warning in result.warnings)
+
+
+def test_clean_stage_does_not_restore_short_content_removed_by_cleanup(monkeypatch) -> None:
+    html = "<html><body><main><section class='article-info'>One short label</section></main></body></html>"
+    soup = BeautifulSoup(html, "lxml")
+    context = PipelineContext(html=html, options=DomdownOptions(emit_frontmatter=False), document=soup)
+    context.node_ids = {id(node): index for index, node in enumerate(soup.find_all(True), start=1)}
+    monkeypatch.setattr("domdown.stages.clean.choose_root", lambda document, _prefer: document.main)
+
+    result = CleanStage().run(context)
+
+    assert result.document is not None
+    assert result.document.get_text(" ", strip=True) == ""
+    assert result.selected_strategy == "choose_root"
+    assert not any("returned the original article content" in warning for warning in result.warnings)
 
 
 def test_clean_stage_falls_back_to_body_when_the_selected_root_is_empty() -> None:
