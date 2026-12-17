@@ -1,3 +1,3 @@
 from __future__ import annotations
 
-DOMDOWN_VERSION = "0.5.0"
+DOMDOWN_VERSION = "0.5.1"
