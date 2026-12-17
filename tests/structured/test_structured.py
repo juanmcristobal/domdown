@@ -5,7 +5,7 @@ import json
 import pytest
 
 from domdown import DomdownOptions, ExtractionCriteria, HtmlToMarkdownPipeline
-from domdown.structured import SCHEMA_VERSION, html_to_json, iter_logical_blocks, logical_text
+from domdown.structured import SCHEMA_VERSION, SEMANTIC_SCHEMA_VERSION, html_to_json, iter_logical_blocks, logical_text
 
 
 def _sample_html() -> str:
@@ -21,6 +21,7 @@ def _sample_html() -> str:
         <tbody><tr><td>Alpha</td><td>One</td><td>Two</td></tr></tbody></table>
       <blockquote><p>A quoted statement.</p></blockquote>
       <figure><img data-src="/image.png" alt="Diagram"><figcaption>System diagram</figcaption></figure>
+      <figure><custom-frame><div><img src="/nested.png" alt=""></div><custom-caption><div><figcaption><em>Nested caption</em></figcaption></div></custom-caption></custom-frame></figure>
       <details open><summary>More details</summary><pre>preserved\n  with spaces\n</pre></details>
     </article></main></body></html>"""
 
@@ -64,7 +65,8 @@ def test_html_to_json_uses_prepared_metadata_urls_and_ordered_blocks(monkeypatch
     monkeypatch.setattr("domdown.stages.markdown.render_markdown", fail_markdown)
     result = html_to_json(_sample_html(), DomdownOptions(base_url="https://example.test/story"))
 
-    assert result["schema_version"] == SCHEMA_VERSION == 1
+    assert result["schema_version"] == SCHEMA_VERSION == 2
+    assert SEMANTIC_SCHEMA_VERSION == 6
     assert result["metadata"]["title"] == "Structured Example"
     assert result["metadata"]["canonical_url"] == "https://example.test/story"
     blocks = result["blocks"]
@@ -79,7 +81,7 @@ def test_html_to_json_uses_prepared_metadata_urls_and_ordered_blocks(monkeypatch
         "table",
         "quote",
         "image",
-        "caption",
+        "image",
         "unknown",
     ]
     text_block = blocks[1]
@@ -99,10 +101,60 @@ def test_html_to_json_uses_prepared_metadata_urls_and_ordered_blocks(monkeypatch
     assert blocks[7]["rows"][0]["cells"][1]["colspan"] == 2
     assert blocks[9]["src"] == "https://example.test/image.png"
     assert blocks[9]["alt"] == "Diagram"
+    assert blocks[9]["caption"] == ["System diagram"]
     unknown = blocks[-1]
     nested_pre = [block for block in _all_blocks(unknown) if block["type"] == "preformatted"]
     assert nested_pre[0]["text"] == "preserved\n  with spaces\n"
     assert json.dumps(result, ensure_ascii=False)
+
+
+def test_figure_captions_survive_nested_custom_markup_and_empty_alt_stays_empty() -> None:
+    result = html_to_json(
+        '<article><figure><custom-frame><div><img src="/nested.png" alt=""></div>'
+        "<custom-caption><div><figcaption><em>Nested </em><custom-label>caption</custom-label></figcaption></div>"
+        "</custom-caption></custom-frame></figure></article>"
+    )
+    image = next(block for block in result["blocks"] if block["type"] == "image")
+    assert image["alt"] == ""
+    assert image["caption"] == [
+        {"type": "emphasis", "content": ["Nested "]},
+        {
+            "type": "unknown",
+            "tag": "custom-label",
+            "attributes": {},
+            "content": [{"type": "text", "content": ["caption"]}],
+        },
+    ]
+
+
+def test_figure_caption_stays_unassociated_with_multiple_images_and_preserves_picture_sources() -> None:
+    result = html_to_json(
+        '<article><figure><picture><source srcset="/wide.webp 2x">'
+        '<img src="/one.png" alt="One"></picture><div>Before <img src="/two.png" alt="Two"> after</div>'
+        "<div><figcaption>Composite caption</figcaption><p>Figure note</p></div></figure>"
+        '<figure><img src="/bare.png" alt="Bare"></figure>'
+        "<figcaption>Standalone caption</figcaption></article>"
+    )
+    images = [block for block in result["blocks"] if block["type"] == "image"]
+    captions = [block for block in result["blocks"] if block["type"] == "caption"]
+    assert images[0]["sources"][0]["srcset"] == "/wide.webp 2x"
+    assert [image["src"] for image in images] == ["/one.png", "/two.png", "/bare.png"]
+    assert not any("caption" in image for image in images)
+    assert [block["content"] for block in captions] == [["Composite caption"], ["Standalone caption"]]
+    ordered_content = [
+        (block["type"], block.get("content", [None])[0] if block.get("type") == "text" else block.get("src"))
+        for block in result["blocks"]
+        if block["type"] in {"text", "image"}
+    ]
+    assert ordered_content == [
+        ("image", "/one.png"),
+        ("text", "Before"),
+        ("image", "/two.png"),
+        ("text", "after"),
+        ("text", "Figure note"),
+        ("image", "/bare.png"),
+    ]
+    assert any(block.get("content") == ["Figure note"] for block in result["blocks"])
 
 
 def test_preformatted_text_is_exact_from_prepared_dom() -> None:

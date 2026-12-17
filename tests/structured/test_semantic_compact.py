@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from domdown import html_to_markdown
 from domdown.structured import html_to_json
 from domdown.structured import html_to_semantic_json as _html_to_semantic_json
 from domdown.structured import structured_to_semantic_json as _structured_to_semantic_json
@@ -72,7 +73,7 @@ def test_default_semantic_schema_has_explicit_renderable_sentences_and_inline_ma
         '<html lang="en"><p>The <strong>malware uses</strong> <code>HTTP</code>. '
         'Read <a href="https://example.com">the report</a>.</p></html>'
     )
-    assert result["schema_version"] == 5
+    assert result["schema_version"] == 6
     paragraph = result["blocks"][0]
     assert paragraph["type"] == "paragraph"
     assert "text" not in paragraph and paragraph["id"] == "b1"
@@ -815,7 +816,7 @@ def test_complex_table_falls_back_to_high_fidelity_structure_and_schema_v1_remai
     source = html_to_json('<html lang="en"><table><tr><th rowspan="2">A</th><td>x</td></tr></table></html>')
     compact = structured_to_semantic_json(source)
     detailed = structured_to_semantic_json(source, detailed=True)
-    assert compact["schema_version"] == 5
+    assert compact["schema_version"] == 6
     assert compact["blocks"][0]["type"] == "table"
     assert compact["blocks"][0]["rows"][0]["cells"][0]["rowspan"] == 2
     assert detailed["schema_version"] == 1
@@ -1048,6 +1049,48 @@ def test_toc_with_retained_anchors_is_typed_and_empty_placeholder_is_omitted():
             ],
         }
     ]
+
+
+def test_socket_article_preserves_all_figure_captions_and_image_descriptions():
+    root = Path(__file__).resolve().parents[2]
+    html = (root / "tests/fixtures/semantic/socket_malicious_firefox_addons.html").read_text()
+    document = _html_to_semantic_json(html, segment_sentences=False, omit_embedded_image_data=True)
+    images = [block for block in document["blocks"] if block.get("type") == "image"]
+    captions = [block for block in images if block.get("caption")]
+    units = list(__import__("domdown.structured", fromlist=["iter_text_units"]).iter_text_units(document))
+
+    assert len(captions) == 7
+    assert len([unit for unit in units if unit["type"] == "image_caption"]) == 7
+    hero = next(block for block in images if block.get("alt"))
+    assert hero["alt"].startswith("19 Malicious Firefox Add-ons")
+    assert any(unit["id"] == f"{hero['id']}.alt" and unit["text"] == hero["alt"] for unit in units)
+    assert all(not block.get("alt") for block in images if block.get("id") != hero.get("id"))
+    markdown = html_to_markdown(html)
+    for caption in (block["caption"] for block in captions):
+        plain_caption = caption.replace("*", "").replace(r"\[", "[").replace(r"\]", "]").replace(r"\.", ".")
+        normalized_markdown = markdown.replace(r"\[", "[").replace(r"\]", "]").replace(r"\.", ".")
+        assert normalized_markdown.count(plain_caption) == 1
+
+
+def test_structured_v1_projects_without_mutation_and_unknown_versions_are_rejected():
+    historical = {
+        "schema_version": 1,
+        "metadata": {},
+        "blocks": [
+            {"type": "image", "src": "/old.png", "alt": "Historical image"},
+            {"type": "caption", "content": ["Historical caption"]},
+        ],
+    }
+    before = copy.deepcopy(historical)
+    semantic = _structured_to_semantic_json(historical, segment_sentences=False)
+
+    assert semantic["schema_version"] == 6
+    assert [block["type"] for block in semantic["blocks"]] == ["image", "caption"]
+    assert semantic["blocks"][0]["id"] == "b1"
+    assert semantic["blocks"][1]["id"] == "b2"
+    assert historical == before
+    with pytest.raises(ValueError, match="Unsupported structured schema_version: 99"):
+        _structured_to_semantic_json({**historical, "schema_version": 99}, segment_sentences=False)
 
 
 def test_captions_remain_independent_when_structured_input_does_not_encode_figure_ownership():

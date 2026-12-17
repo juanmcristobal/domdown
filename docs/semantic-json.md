@@ -20,7 +20,7 @@ semantic = html_to_semantic_json(html, document_id="article_123")
 same_projection = structured_to_semantic_json(structured)
 ```
 
-`html_to_json()` returns high-fidelity structured schema v1 and does not invoke
+`html_to_json()` returns high-fidelity structured schema v2 and does not invoke
 Markdown or SentenceX. `html_to_semantic_json()` prepares HTML and projects the
 structured result. `structured_to_semantic_json()` projects an existing
 structured result without preparing HTML again. Semantic output defaults to
@@ -125,10 +125,10 @@ not persist a duplicate text-unit array.
 
 Package version, structured schema version, semantic schema version, hashing
 policy version, and tokenization policy version are distinct. Current values
-are package `0.4.1`, structured schema `1`, semantic schema `5`, hashing
-policy `1`, and tokenization policy `1`. Semantic v5 was extended
-additively with sentence records for suitable text units and addressable link
-records. The document hash changes when those newly persisted links change the
+are package `0.5.0`, structured schema `2`, semantic schema `6`, hashing
+policy `1`, and tokenization policy `1`. In semantic v5, suitable text units
+were extended additively with sentence records and addressable link records.
+The document hash changes when those newly persisted links change the
 semantic block content; current validation observed such changes in 85 of the
 143 saved documents. Consumers persisting experimental semantic data should
 reprocess documents and compare schema and hash metadata rather than treating
@@ -140,6 +140,29 @@ addressable `list_item` objects, and links may be read directly through
 `iter_links()`. Existing text remains available from the generic iterator.
 `detailed=True` remains semantic schema v1; it is a separate compatibility
 projection and does not support token counts or caller document IDs.
+
+Structured schema v2 associates a figure's `figcaption` with its image block
+under `caption`, including when layout or custom elements wrap the figure
+contents. This replaces the former sibling `image` and `caption` blocks for
+single-image figures. For figures with multiple images, the caption remains a
+standalone caption block because the current schemas have no group-image owner.
+Compact semantic schema v6 carries the single-image association and
+exposes it through `iter_text_units()` as `image_caption` with the native ID
+`<image-id>.caption`; alternative text remains `<image-id>.alt` with type
+`image_alt`. Empty alternative text is retained as `""` on the image but does
+not yield a text unit. At block granularity, the caption yields one
+`image_caption` unit; at sentence granularity, multi-sentence captions yield
+`sentence` units with source type `image_caption` and IDs such as
+`<image-id>.caption.s1`. Captions without sentence records remain available as
+one unsegmented `image_caption` unit in sentence view.
+
+This is a breaking output change: consumers of structured schema v1 or compact
+semantic schema v5 should continue reading those historical documents with
+their existing block shape and IDs. `structured_to_semantic_json()` accepts
+structured v1 and v2 inputs and produces semantic v6; read-only semantic
+consumption helpers continue to resolve stored v5 IDs without mutating or
+rewriting the document. Re-extract documents whose figure-caption association
+is needed. No automatic migration or rewriting of stored documents occurs.
 
 Content removed during existing HTML preparation cannot be restored by
 semantic traversal. Tables, code, preformatted text, math, and other atomic

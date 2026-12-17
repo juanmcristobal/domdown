@@ -370,6 +370,113 @@ def test_html_api_accepts_optional_tiktoken_encoding_when_installed():
     assert document["total_tokens"] == 8
 
 
+def test_image_caption_is_one_native_text_unit_and_empty_alt_is_not_emitted():
+    document = html_to_semantic_json(
+        '<article><figure><custom-frame><div><img src="/image.png" alt=""></div>'
+        "<div><figcaption>Useful caption.</figcaption></div></custom-frame></figure></article>",
+        segment_sentences=False,
+    )
+    image = next(block for block in document["blocks"] if block["type"] == "image")
+    units = list(iter_text_units(document))
+
+    assert get_text_unit(document, f"{image['id']}.caption")["text"] == "Useful caption."
+    assert [unit["id"] for unit in units if unit["type"] == "image_caption"] == [f"{image['id']}.caption"]
+    assert not any(unit["type"] == "image_alt" for unit in units)
+
+
+def test_historical_semantic_v5_image_units_keep_their_ids_and_document_unchanged():
+    document = {
+        "schema_version": 5,
+        "format": "semantic",
+        "metadata": {},
+        "blocks": [
+            {
+                "type": "image",
+                "id": "b7",
+                "position": 7,
+                "role": "complement",
+                "alt": "Diagram description",
+                "caption": "Stored v5 image caption",
+                "alt_sentences": [{"id": "b7.alt.s1", "position": 1, "text": "Diagram description"}],
+            },
+            {"type": "caption", "id": "b8", "position": 8, "role": "complement", "text": "Old caption"},
+        ],
+    }
+    before = copy.deepcopy(document)
+
+    assert get_text_unit(document, "b7.alt")["text"] == "Diagram description"
+    assert get_text_unit(document, "b7.caption")["text"] == "Stored v5 image caption"
+    assert get_text_unit(document, "b8")["text"] == "Old caption"
+    assert get_text_unit(document, "b7.alt.s1", granularity="sentence")["text"] == "Diagram description"
+    assert document == before
+
+
+def test_image_caption_sentence_granularity_falls_back_when_no_caption_sentences_exist():
+    document = {
+        "schema_version": 6,
+        "format": "semantic",
+        "blocks": [
+            {
+                "type": "image",
+                "id": "b1",
+                "position": 1,
+                "role": "complement",
+                "caption": "Image caption without aligned sentence spans",
+                "caption_sentences": [],
+            }
+        ],
+    }
+    units = list(iter_text_units(document, granularity="sentence"))
+    assert len(units) == 1
+    assert units[0]["id"] == "b1.caption"
+    assert units[0]["text"] == "Image caption without aligned sentence spans"
+    assert units[0]["segmented"] is False
+
+
+def test_native_image_caption_sentence_ids_resolve_without_rewriting_semantic_documents():
+    document = {
+        "schema_version": 6,
+        "format": "semantic",
+        "blocks": [
+            {
+                "type": "image",
+                "id": "b3",
+                "position": 3,
+                "role": "complement",
+                "caption": "First. Second.",
+                "caption_sentences": [
+                    {"id": "b3.caption.s1", "position": 1, "hash": "h1", "text": "First."},
+                    {"id": "b3.caption.s2", "position": 2, "hash": "h2", "text": "Second."},
+                ],
+            }
+        ],
+    }
+    before = copy.deepcopy(document)
+
+    units = list(iter_text_units(document, granularity="sentence"))
+    assert [unit["id"] for unit in units] == ["b3.caption.s1", "b3.caption.s2"]
+    assert get_text_unit(document, "b3.caption.s2", granularity="sentence")["text"] == "Second."
+    assert document == before
+
+
+@pytest.mark.skipif(importlib.util.find_spec("sentencex") is None, reason="SentenceX optional extra is not installed")
+def test_generated_image_caption_sentence_ids_resolve_with_block_caption_intact():
+    document = html_to_semantic_json(
+        "<figure><img src='diagram.png' alt='Diagram'><figcaption>First sentence. Second sentence.</figcaption></figure>",
+        segment_sentences=True,
+        language="en",
+    )
+    image = next(block for block in document["blocks"] if block["type"] == "image")
+
+    assert image["caption"] == "First sentence. Second sentence."
+    assert get_text_unit(document, f"{image['id']}.caption")["text"] == image["caption"]
+    sentence_units = list(iter_text_units(document, granularity="sentence"))
+    caption_sentences = [unit for unit in sentence_units if unit.get("source_type") == "image_caption"]
+    assert [unit["id"] for unit in caption_sentences] == [f"{image['id']}.caption.s1", f"{image['id']}.caption.s2"]
+    assert [unit["text"] for unit in caption_sentences] == ["First sentence.", "Second sentence."]
+    assert get_text_unit(document, f"{image['id']}.caption.s2", granularity="sentence")["text"] == "Second sentence."
+
+
 def test_table_block_token_count_includes_caption_once():
     document = {
         "blocks": [

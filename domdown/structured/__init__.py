@@ -15,13 +15,14 @@ from .consumption import (
     iter_sentences,
     iter_text_units,
 )
-from .models import SCHEMA_VERSION, StructuredDocument
+from .models import SCHEMA_VERSION, SEMANTIC_SCHEMA_VERSION, StructuredDocument
 from .pipeline import html_to_json, html_to_semantic_json
 from .semantic import structured_to_semantic_json
 from .traversal import LogicalBlock, iter_logical_blocks, logical_text
 
 __all__ = [
     "SCHEMA_VERSION",
+    "SEMANTIC_SCHEMA_VERSION",
     "StructuredDocument",
     "LogicalBlock",
     "html_to_json",

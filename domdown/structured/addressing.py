@@ -25,6 +25,7 @@ _DERIVED_KEYS = {
     "alt_sentences",
     "title_sentences",
     "caption_sentences",
+    "caption_sentence_spans",
     "alt_sentence_spans",
     "title_sentence_spans",
     "_logical_text",
@@ -193,6 +194,7 @@ def _address_block(
     if block_type == "image":
         _address_sentence_texts(block, f"{block_id}.alt", "alt_sentences", "_alt_sentence_plain_texts")
         _address_sentence_texts(block, f"{block_id}.title", "title_sentences", "_title_sentence_plain_texts")
+        _address_sentence_texts(block, f"{block_id}.caption", "caption_sentences", "_caption_sentence_plain_texts")
     if block_type == "table":
         _address_sentence_texts(block, f"{block_id}.caption", "caption_sentences", "_caption_sentence_plain_texts")
     _attach_inline_links(block, block_id, section_id)

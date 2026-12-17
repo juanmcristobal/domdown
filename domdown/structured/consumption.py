@@ -6,6 +6,8 @@ import hashlib
 from collections.abc import Iterator, Mapping
 from typing import Any
 
+from .traversal import logical_text
+
 
 def iter_paragraphs(document: Mapping[str, Any], *, role: str | None = "narrative") -> Iterator[Mapping[str, Any]]:
     """Yield paragraphs in document order; defaults to narrative-only paragraphs."""
@@ -413,6 +415,7 @@ def _iter_text_candidates(document: Mapping[str, Any], granularity: str) -> Iter
         if kind == "image":
             seen_descriptions: set[str] = set()
             unit_position = 0
+            emitted_caption = False
             for attr, unit_type in (
                 ("alt", "image_alt"),
                 ("title", "image_title"),
@@ -420,6 +423,12 @@ def _iter_text_candidates(document: Mapping[str, Any], granularity: str) -> Iter
                 ("credit", "image_credit"),
             ):
                 text = block.get(attr)
+                if isinstance(text, (list, tuple)):
+                    text = _text_value({"type": "text", "content": text})
+                if attr == "caption" and isinstance(text, str) and text:
+                    caption_source = block.get("caption")
+                    if isinstance(caption_source, (list, tuple)):
+                        text = logical_text({"type": "caption", "content": caption_source}) or text
                 if not isinstance(text, str) or not text.strip():
                     continue
                 if text in seen_descriptions:
@@ -428,7 +437,9 @@ def _iter_text_candidates(document: Mapping[str, Any], granularity: str) -> Iter
                 unit_position += 1
                 unit_id = f"{block.get('id', '')}.{attr}"
                 sentence_records = block.get(f"{attr}_sentences")
-                if granularity == "sentence" and isinstance(sentence_records, list):
+                if granularity == "sentence" and isinstance(sentence_records, list) and sentence_records:
+                    if attr == "caption":
+                        emitted_caption = True
                     for sentence in sentence_records:
                         if isinstance(sentence, Mapping) and isinstance(sentence.get("text"), str):
                             yield _unit(
@@ -459,6 +470,24 @@ def _iter_text_candidates(document: Mapping[str, Any], granularity: str) -> Iter
                     role,
                     segmented=False if granularity == "sentence" else None,
                 )
+                emitted_caption = emitted_caption or attr == "caption"
+            if not emitted_caption and block.get("caption"):
+                caption_text = _text_value({"type": "text", "content": block["caption"]})
+                caption_text = logical_text({"type": "caption", "content": block["caption"]}) or caption_text
+                if caption_text.strip() and caption_text not in seen_descriptions:
+                    yield _unit(
+                        f"{block.get('id', '')}.caption",
+                        "image_caption",
+                        caption_text,
+                        block,
+                        root_id,
+                        (*containers, "image"),
+                        section,
+                        unit_position + 1,
+                        _sha256(caption_text),
+                        role,
+                        segmented=False if granularity == "sentence" else None,
+                    )
             continue
         if kind == "unknown" and block.get("content"):
             # Unknown fallbacks stay one complete unit. Their nested markup is
