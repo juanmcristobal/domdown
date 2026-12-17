@@ -1,5 +1,20 @@
 # History
 
+## 0.5.0 (2026-12-17)
+
+* Preserve figure captions on their associated image blocks in structured
+  schema v2 and semantic schema v6. Captions are addressable as native
+  `image_caption` text units; nonempty image alternatives remain addressable as
+  `image_alt` units, while empty alternatives do not produce text units.
+* Preserve responsive `<picture>` source metadata and retain captions as
+  standalone caption blocks when a figure contains multiple images, avoiding
+  an arbitrary image-caption association.
+* This release changes the public structured and compact semantic output
+  shapes. Consumers that depended on standalone figure caption blocks should
+  read the image block's `caption` field. Existing structured v1 and semantic
+  v5 documents remain readable through the supported projection and
+  read-only consumption APIs; they are not rewritten.
+
 ## 0.4.1 (2026-12-14)
 
 * Restore the original article content when default cleanup would otherwise

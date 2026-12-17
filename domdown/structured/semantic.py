@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from .addressing import address_semantic_document
+from .models import SEMANTIC_SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSIONS
 from .sentencex_adapter import (
     SentenceSegmentationError,
     ensure_sentencex_available,
@@ -108,6 +109,11 @@ def structured_to_semantic_json(
     """
     if not isinstance(document, Mapping) or not isinstance(document.get("blocks"), (list, tuple)):
         raise TypeError("document must be a structured document mapping with a blocks list")
+    structured_version = document.get("schema_version")
+    if structured_version is not None and (
+        type(structured_version) is not int or structured_version not in SUPPORTED_SCHEMA_VERSIONS
+    ):
+        raise ValueError(f"Unsupported structured schema_version: {structured_version}")
     if not isinstance(segment_sentences, bool) or not isinstance(detailed, bool):
         raise TypeError("segment_sentences and detailed must be bool values")
     if tokenizer is None and tokenizer_name is not None:
@@ -118,7 +124,10 @@ def structured_to_semantic_json(
         raise ValueError("document_id must be a non-empty string when provided")
     if detailed:
         if document_id is not None:
-            raise ValueError("document_id is supported by semantic schema v5; detailed=True returns schema v1")
+            raise ValueError(
+                f"document_id is supported by semantic schema v{SEMANTIC_SCHEMA_VERSION}; "
+                "detailed=True returns schema v1"
+            )
         return _detailed_projection(document, language=language, segment_sentences=segment_sentences)
 
     metadata = copy.deepcopy(document.get("metadata", {}))
@@ -193,7 +202,7 @@ def structured_to_semantic_json(
     if segment_sentences and effective_language:
         _segment_additional_text(blocks, effective_language, warnings)
     result: dict[str, Any] = {
-        "schema_version": 5,
+        "schema_version": SEMANTIC_SCHEMA_VERSION,
         "format": "semantic",
         "metadata": metadata,
         "blocks": blocks,
@@ -388,6 +397,7 @@ def _segment_additional_text(blocks: list[dict[str, Any]], language: str, warnin
         elif kind == "image":
             segment(value, "alt", "alt_sentences", "_alt_sentence_plain_texts", "alt_sentence_spans")
             segment(value, "title", "title_sentences", "_title_sentence_plain_texts", "title_sentence_spans")
+            segment(value, "caption", "caption_sentences", "_caption_sentence_plain_texts", "caption_sentence_spans")
         elif kind == "table":
             segment(value, "caption", "caption_sentences", "_caption_sentence_plain_texts", "caption_sentence_spans")
         elif kind == "unknown":
@@ -504,6 +514,12 @@ def _compact_atomic(block: Mapping[str, Any], warnings: list[str]) -> dict[str, 
         }
         if block.get("link_href"):
             result["link"] = copy.deepcopy(block["link_href"])
+        if block.get("caption"):
+            caption_content = block["caption"]
+            result["caption"] = _plain_block({"type": "caption", "content": caption_content}, warnings)
+            result["_caption_sentence_plain_texts"] = copy.deepcopy(block.get("_caption_sentence_plain_texts", []))
+            if block.get("caption_sentence_spans"):
+                result["caption_sentences"] = copy.deepcopy(block["caption_sentence_spans"])
         return result
     if kind == "break":
         return {"type": "hard_break"}

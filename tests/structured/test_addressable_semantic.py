@@ -38,7 +38,7 @@ def test_v5_ids_hashes_roles_and_document_identity_are_deterministic():
     first = html_to_semantic_json(f'<html lang="en">{html}</html>', document_id="article-1")
     second = html_to_semantic_json(f'<html lang="en">{html}</html>', document_id="article-1")
     assert first == second
-    assert first["schema_version"] == 5
+    assert first["schema_version"] == 6
     assert first["document_id"] == "article-1"
     assert len(first["document_hash"]) == 64
     heading, paragraph = first["blocks"]

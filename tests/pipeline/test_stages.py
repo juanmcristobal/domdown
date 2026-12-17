@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from bs4 import BeautifulSoup
 import pytest
+from bs4 import BeautifulSoup
 
 from domdown._core import DomdownOptions, HtmlMetadata, PipelineContext
 from domdown.stages import (
@@ -169,8 +169,8 @@ def test_frontmatter_stage_combines_metadata_and_body() -> None:
 
     context = FrontmatterStage().run(context)
 
-    assert context.frontmatter == "---\ntitle: Title\ndomdown_version: 0.4.1\n---"
-    assert context.rendered_document == "---\ntitle: Title\ndomdown_version: 0.4.1\n---\nBody"
+    assert context.frontmatter == "---\ntitle: Title\ndomdown_version: 0.5.0\n---"
+    assert context.rendered_document == "---\ntitle: Title\ndomdown_version: 0.5.0\n---\nBody"
 
 
 def test_clean_stage_keeps_full_page_when_the_selected_root_is_only_a_javascript_shell() -> None:
