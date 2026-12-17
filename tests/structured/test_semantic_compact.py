@@ -52,11 +52,15 @@ def _strip_addressing(value):
 
 
 def html_to_semantic_json(*args, **kwargs):
+    if not kwargs.get("detailed"):
+        kwargs.setdefault("text_format", "markdown")
     result = _html_to_semantic_json(*args, **kwargs)
     return result if result.get("schema_version") == 1 else _strip_addressing(result)
 
 
 def structured_to_semantic_json(*args, **kwargs):
+    if not kwargs.get("detailed"):
+        kwargs.setdefault("text_format", "markdown")
     result = _structured_to_semantic_json(*args, **kwargs)
     return result if result.get("schema_version") == 1 else _strip_addressing(result)
 
@@ -71,7 +75,8 @@ requires_sentencex = pytest.mark.skipif(
 def test_default_semantic_schema_has_explicit_renderable_sentences_and_inline_markdown():
     result = _html_to_semantic_json(
         '<html lang="en"><p>The <strong>malware uses</strong> <code>HTTP</code>. '
-        'Read <a href="https://example.com">the report</a>.</p></html>'
+        'Read <a href="https://example.com">the report</a>.</p></html>',
+        text_format="markdown",
     )
     assert result["schema_version"] == 6
     paragraph = result["blocks"][0]
@@ -1054,7 +1059,9 @@ def test_toc_with_retained_anchors_is_typed_and_empty_placeholder_is_omitted():
 def test_socket_article_preserves_all_figure_captions_and_image_descriptions():
     root = Path(__file__).resolve().parents[2]
     html = (root / "tests/fixtures/semantic/socket_malicious_firefox_addons.html").read_text()
-    document = _html_to_semantic_json(html, segment_sentences=False, omit_embedded_image_data=True)
+    document = _html_to_semantic_json(
+        html, segment_sentences=False, omit_embedded_image_data=True, text_format="markdown"
+    )
     images = [block for block in document["blocks"] if block.get("type") == "image"]
     captions = [block for block in images if block.get("caption")]
     units = list(__import__("domdown.structured", fromlist=["iter_text_units"]).iter_text_units(document))
@@ -1192,3 +1199,52 @@ def test_missing_toc_entries_are_not_fabricated_from_a_navigation_heading():
     }
     semantic = structured_to_semantic_json(structured, segment_sentences=False)
     assert not any(block.get("type") == "toc" for block in semantic["blocks"])
+
+
+def test_text_format_plain_default_and_explicit_markdown_projection():
+    import domdown
+
+    html = (
+        r"<article><h2>Heading [x] \ path</h2>"
+        r"<p>The <strong>malware</strong> and <em>attack</em> at "
+        r"<a href='https://example.test/a[.]b'>example[.]com</a> use <code>foo[.]bar</code>.</p>"
+        r"<p>IOC hxxps://api[.]&lt;domain&gt;/api/ C:\temp\file</p>"
+        r"<ul><li>List <strong>item</strong>.</li></ul>"
+        r"<table><tr><th>Header</th></tr><tr><td>Cell [.] \\</td></tr></table>"
+        r"<blockquote><p>Quoted <em>text</em>.</p></blockquote>"
+        r"<pre>raw [.] \\ **literal**</pre></article>"
+    )
+    default = domdown.document(html, segment_sentences=False)
+    plain = domdown.document(html, text_format="plain", segment_sentences=False)
+    markdown = domdown.document(html, text_format="markdown", segment_sentences=False)
+
+    assert default == plain
+    assert default["text_format"] == "plain"
+    assert markdown["text_format"] == "markdown"
+    blocks = default["blocks"]
+    assert blocks[0]["text"] == r"Heading [x] \ path"
+    assert blocks[1]["text"] == "The malware and attack at example[.]com use foo[.]bar."
+    assert blocks[2]["text"] == r"IOC hxxps://api[.]<domain>/api/ C:\temp\file"
+    assert blocks[3]["items"][0]["text"] == "List item."
+    assert blocks[4]["headers"] == ["Header"]
+    assert blocks[5]["text"] == "Quoted text."
+    assert markdown["blocks"][1]["text"] == (
+        r"The **malware** and *attack* at [example\[.\]com](https://example.test/a[.]b) " r"use `foo[.]bar`."
+    )
+    assert markdown["blocks"][0]["text"] == r"Heading \[x\] \\ path"
+    assert blocks[-1]["text"] == r"raw [.] \\ **literal**"
+    assert markdown["blocks"][-1]["text"] == r"raw [.] \\ **literal**"
+
+
+def test_text_format_rejects_unsupported_values_and_direct_markdown_is_unchanged():
+    import domdown
+
+    with pytest.raises(ValueError, match="text_format must be 'plain' or 'markdown'"):
+        domdown.document("<p>text</p>", text_format="html")
+    with pytest.raises(ValueError, match="text_format must be 'plain' or 'markdown'"):
+        _html_to_semantic_json("<p>text</p>", text_format=None, segment_sentences=False)
+    with pytest.raises(ValueError, match="only for compact semantic documents"):
+        _html_to_semantic_json("<p>text</p>", detailed=True, text_format="markdown")
+
+    html = "<article><p>The <strong>malware</strong> is safe.</p></article>"
+    assert domdown.html_to_markdown(html) == html_to_markdown(html)

@@ -7,6 +7,7 @@ import html as html_lib
 import re
 import shlex
 from collections.abc import Mapping
+from contextvars import ContextVar
 from typing import Any
 
 from .addressing import address_semantic_document
@@ -35,6 +36,7 @@ _ANNOTATED_INLINE_TYPES = {
     "image": "image",
 }
 _MD_SPECIAL = re.compile(r"([\\`*_{}\[\]<>])")
+_TEXT_FORMAT: ContextVar[str] = ContextVar("domdown_semantic_text_format", default="markdown")
 _PRESENTATIONAL_INLINE_TAGS = {"span"}
 _SEMANTIC_INLINE_ATTRIBUTES = {
     "id",
@@ -101,6 +103,38 @@ def structured_to_semantic_json(
     document_id: str | None = None,
     tokenizer: Tokenizer | None = None,
     tokenizer_name: str | None = None,
+    text_format: str = "plain",
+) -> dict[str, Any]:
+    if not isinstance(text_format, str) or text_format not in {"plain", "markdown"}:
+        raise ValueError("text_format must be 'plain' or 'markdown'")
+    if detailed and text_format == "markdown":
+        raise ValueError("text_format='markdown' is available only for compact semantic documents")
+    token = _TEXT_FORMAT.set(text_format)
+    try:
+        return _structured_to_semantic_json(
+            document,
+            language=language,
+            segment_sentences=segment_sentences,
+            detailed=detailed,
+            document_id=document_id,
+            tokenizer=tokenizer,
+            tokenizer_name=tokenizer_name,
+            text_format=text_format,
+        )
+    finally:
+        _TEXT_FORMAT.reset(token)
+
+
+def _structured_to_semantic_json(
+    document: Mapping[str, Any],
+    *,
+    language: str | None = None,
+    segment_sentences: bool = True,
+    detailed: bool = False,
+    document_id: str | None = None,
+    tokenizer: Tokenizer | None = None,
+    tokenizer_name: str | None = None,
+    text_format: str,
 ) -> dict[str, Any]:
     """Project a structured document into compact, render-ready semantic JSON.
 
@@ -128,7 +162,9 @@ def structured_to_semantic_json(
                 f"document_id is supported by semantic schema v{SEMANTIC_SCHEMA_VERSION}; "
                 "detailed=True returns schema v1"
             )
-        return _detailed_projection(document, language=language, segment_sentences=segment_sentences)
+        detailed_result = _detailed_projection(document, language=language, segment_sentences=segment_sentences)
+        detailed_result["text_format"] = text_format
+        return detailed_result
 
     metadata = copy.deepcopy(document.get("metadata", {}))
     if not isinstance(metadata, dict):
@@ -204,6 +240,7 @@ def structured_to_semantic_json(
     result: dict[str, Any] = {
         "schema_version": SEMANTIC_SCHEMA_VERSION,
         "format": "semantic",
+        "text_format": text_format,
         "metadata": metadata,
         "blocks": blocks,
     }
@@ -1513,7 +1550,8 @@ def _render_range(
     end: int,
     warnings: list[str],
 ) -> str:
-    """Render inline annotations as conservative Markdown-compatible spans."""
+    """Render inline annotations as clean text or Markdown-compatible spans."""
+    plain = _TEXT_FORMAT.get() == "plain"
     clipped = []
     for annotation in annotations:
         a, b = annotation["start"], annotation["end"]
@@ -1530,6 +1568,8 @@ def _render_range(
     emitted_zero: set[int] = set()
 
     def emit_zero(position: int) -> None:
+        if plain:
+            return
         if position in emitted_zero:
             return
         emitted_zero.add(position)
@@ -1558,8 +1598,10 @@ def _render_range(
                 0 if ann["type"] in {"inline_code", "monospace"} else 1,
             )
         )
-        rendered = _escape_markdown(piece)
+        rendered = piece if plain else _escape_markdown(piece)
         for ann in active:
+            if plain:
+                continue
             typ = ann["type"]
             if typ in {"inline_code", "monospace"}:
                 rendered = _code_span(piece)
@@ -1593,7 +1635,7 @@ def _render_range(
     emit_zero(len(local))
     rendered = "".join(out)
     # Markdown hard break syntax is explicit and stable.
-    return rendered.replace("\n", "  \n")
+    return rendered if plain else rendered.replace("\n", "  \n")
 
 
 def _escape_markdown(value: str) -> str:

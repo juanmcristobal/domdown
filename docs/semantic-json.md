@@ -14,17 +14,26 @@ from domdown.structured import (
     iter_links,
     iter_text_units,
 )
+from domdown import document
 
 structured = html_to_json(html)
 semantic = html_to_semantic_json(html, document_id="article_123")
 same_projection = structured_to_semantic_json(structured)
+plain_document = document(html)
+markdown_document = document(html, text_format="markdown")
 ```
 
 `html_to_json()` returns high-fidelity structured schema v2 and does not invoke
 Markdown or SentenceX. `html_to_semantic_json()` prepares HTML and projects the
 structured result. `structured_to_semantic_json()` projects an existing
 structured result without preparing HTML again. Semantic output defaults to
-schema v5; `detailed=True` retains the earlier semantic v1 representation.
+schema v6; `detailed=True` retains the earlier semantic v1 representation.
+Text fields are plain by default. `text_format="plain"` preserves literal
+source text without Markdown escaping or inline delimiters. `text_format="markdown"`
+selects the previous compact projection behavior, including Markdown escapes,
+links, emphasis, and inline code. Both modes use the same semantic structure
+and identify the choice in the root `text_format` field. Other values raise a
+`ValueError`. This setting does not affect `html_to_markdown()`.
 
 SentenceX is optional (`pip install 'domdown[sentencex]'`). If segmentation is
 requested without it, Domdown raises an actionable `ImportError`. Set
@@ -71,11 +80,13 @@ removed. A caller-owned article identifier is recommended when revisions must
 share one identity.
 
 The semantic projection simplifies presentation wrappers while preserving
-document structure and meaningful inline content. Text strings use a compact
-Markdown-compatible inline notation for links, emphasis, code, and deletion;
-code and preformatted `text` remain literal. Complex structures retain typed
-fallbacks. The structured JSON remains the high-fidelity source when the
-semantic projection intentionally omits presentation attributes.
+document structure and meaningful inline content. In plain mode, textual
+fields contain their source text; inline links contribute their label, and
+code and preformatted blocks remain literal. Markdown mode uses a compact
+Markdown-compatible inline notation for links, emphasis, code, and deletion.
+Complex structures retain typed fallbacks. The structured JSON remains the
+high-fidelity source when the semantic projection intentionally omits
+presentation attributes.
 
 Read-only helpers include:
 
