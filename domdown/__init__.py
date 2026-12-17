@@ -11,7 +11,7 @@ from ._core import (
 )
 from ._pipeline import HtmlToMarkdownPipeline
 from ._version import DOMDOWN_VERSION
-from .api import html_to_markdown
+from .api import document, html_to_markdown
 from .site_criteria import SITE_CRITERIA
 
 __version__ = DOMDOWN_VERSION
@@ -23,6 +23,7 @@ __all__ = [
     "HtmlToMarkdownResult",
     "HtmlToMarkdownPipeline",
     "html_to_markdown",
+    "document",
     "CriteriaError",
     "ExtractionCriteria",
     "ExtractionPlan",

@@ -50,17 +50,24 @@ representation when source structure matters.
 ## Semantic JSON and text access
 
 Semantic JSON is a compact, addressable projection intended for downstream
-document processing and analytical queries. It does not extract claims.
+document processing and analytical queries. It does not extract claims. The
+`domdown.document()` entry point returns plain text by default; choose
+`text_format="markdown"` when text fields should retain inline Markdown.
 
 ```python
-from domdown.structured import html_to_semantic_json
+from domdown import document
 
-document = html_to_semantic_json(
-    html,
-    document_id="article_123",
-    tokenizer="o200k_base",
-)
+plain = document(html)
+markdown_text = document(html, text_format="markdown")
 ```
+
+Both modes keep the same semantic blocks, IDs, links, URLs, and metadata. Plain
+text preserves source characters such as `example[.]com` and backslashes,
+without Markdown escapes or emphasis, link, and code delimiters. Markdown mode
+preserves the prior compact projection, for example `**bold**`,
+`[label](https://example.com)`, and `` `code` ``. The root `text_format` field
+records the selected mode. This option affects semantic JSON only;
+`html_to_markdown()` continues to return Markdown as before.
 
 Sentence segmentation uses the optional local SentenceX package. Token counts
 use the optional local `tiktoken` package. Install either or both as needed:

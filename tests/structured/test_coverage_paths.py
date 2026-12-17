@@ -245,7 +245,7 @@ def test_inline_semantic_normalization_renders_styles_math_and_zero_width_links(
             }
         ]
     }
-    result = structured_to_semantic_json(source, segment_sentences=False)
+    result = structured_to_semantic_json(source, segment_sentences=False, text_format="markdown")
     text = result["blocks"][0]["text"]
     assert "**text**" in text and "*text*" in text and "`token`" in text and "~~old~~" in text
     assert "math" in text and "https://example.test" in text
@@ -949,3 +949,172 @@ def test_logical_traversal_handles_invalid_and_empty_atoms():
 
 def test_json_value_recurses_through_sequences_and_mappings():
     assert _json_value((1, {"key": (2, 3)})) == [1, {"key": [2, 3]}]
+
+
+def test_tokenizer_resolution_and_block_text_edge_paths(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    import domdown.structured.tokenization as tokenization
+
+    with pytest.raises(ValueError, match="only used with a callable"):
+        tokenization._resolve_tokenizer("encoding", "custom")
+    with pytest.raises(TypeError, match="must be an encoding name"):
+        tokenization._resolve_tokenizer(object(), None)
+
+    fake = SimpleNamespace(get_encoding=lambda name: (_ for _ in ()).throw(KeyError(name)))
+    monkeypatch.setitem(sys.modules, "tiktoken", fake)
+    with pytest.raises(ValueError, match="Unsupported tiktoken encoding"):
+        tokenization._resolve_tokenizer("missing", None)
+
+    class OddTokenizer:
+        tokenizer_name = "odd"
+
+        def __call__(self, _text):
+            return iter((1, 2))
+
+    document = {"blocks": [{"type": "paragraph", "text": "hello"}]}
+    add_token_counts(document, OddTokenizer())
+    assert document["tokenization"]["tokenizer"] == "odd"
+    assert document["total_tokens"] == 2
+
+    with pytest.raises(TypeError, match="not a string"):
+        add_token_counts({"blocks": []}, lambda _text: "bad", tokenizer_name="bad")
+    with pytest.raises(ValueError, match="negative"):
+        add_token_counts({"blocks": []}, lambda _text: -1, tokenizer_name="negative")
+
+
+def test_traversal_handles_non_mapping_and_unusual_inline_values():
+    assert [unit.block for unit in iter_logical_blocks({"blocks": [None, "ignored", {}]})] == [{}]
+    assert logical_text({"type": "preformatted", "text": 42}) == ""
+    assert logical_text({"type": "quote", "text": "atomic"}) is None
+    assert logical_text({"type": "text", "content": "  keep edge  "}) == "keep edge"
+    assert logical_text({"type": "text", "content": [" ", {"type": "inline_code", "text": " x "}, " "]}) == "x"
+    assert logical_text({"type": "text", "content": ["left \t", {"type": "break"}, " right"]}) == "left\nright"
+
+
+def test_traversal_projects_only_eligible_wrapper_content():
+    from domdown.structured.traversal import _is_transparent_flow_wrapper, _narrative_flow_count
+
+    assert not _is_transparent_flow_wrapper({"type": "unknown", "tag": "span", "content": "invalid"})
+    assert (
+        _narrative_flow_count(
+            {
+                "type": "unknown",
+                "tag": "div",
+                "content": [
+                    {"type": "text", "content": ["hidden"]},
+                ],
+            }
+        )
+        == 0
+    )
+    assert (
+        _narrative_flow_count(
+            {
+                "type": "unknown",
+                "tag": "span",
+                "content": [
+                    {"type": "text", "content": ["one"]},
+                    {"type": "image"},
+                    {"type": "text", "content": ["two"]},
+                ],
+            }
+        )
+        == 2
+    )
+
+
+def test_serializer_json_value_preserves_scalars_and_normalizes_mapping_keys():
+    assert _json_value(None) is None
+    assert _json_value({1: ["value"]}) == {"1": ["value"]}
+
+
+def test_serializer_handles_empty_context_and_deduplicates_diagnostics():
+    from domdown._core import DomdownOptions, ExtractionCriteria, PipelineContext
+    from domdown.structured.serializer import serialize_context
+
+    context = PipelineContext(
+        html="",
+        options=DomdownOptions(),
+        warnings=["same", "same"],
+        reproducibility_limitations=["known"],
+        extraction_criteria=ExtractionCriteria(limitations=("known", "criteria")),
+    )
+    result = serialize_context(context)
+    assert result["blocks"] == []
+    assert result["warnings"] == ["same"]
+    assert result["limitations"] == ["known", "criteria"]
+
+
+def test_tokenizer_reports_optional_dependency_and_invalid_results(monkeypatch):
+    import builtins
+
+    import domdown.structured.tokenization as tokenization
+
+    original_import = builtins.__import__
+
+    def without_tiktoken(name, *args, **kwargs):
+        if name == "tiktoken":
+            raise ImportError("missing")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", without_tiktoken)
+    with pytest.raises(ImportError, match=r"domdown\[tokens\]"):
+        tokenization._resolve_tokenizer("encoding", None)
+
+    with pytest.raises(ValueError, match="requires tokenizer_name"):
+        tokenization._resolve_tokenizer(lambda _text: [], None)
+    with pytest.raises(TypeError, match="sequence or non-negative integer"):
+        add_token_counts({"blocks": []}, lambda _text: 1.5, tokenizer_name="float")
+
+
+def test_traversal_preserves_atoms_from_empty_text_and_breaks():
+    doc = {
+        "blocks": [
+            {
+                "type": "text",
+                "content": [
+                    {"type": "inline_code", "text": " ", "content": [{"type": "break"}]},
+                    {"type": "unknown", "content": []},
+                ],
+            }
+        ]
+    }
+    assert [unit.type for unit in iter_logical_blocks(doc)] == ["inline_code", "unknown"]
+    assert logical_text({"type": "text", "content": ["before \t", {"type": "break"}, " \tafter"]}) == "before\nafter"
+
+
+def test_tokenizer_counts_link_ids_and_all_table_shapes(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    import domdown.structured.tokenization as tokenization
+
+    monkeypatch.setattr(tokenization, "version", lambda _package: "1.2")
+    encoding = SimpleNamespace(encode=lambda text: list(text.split()))
+    monkeypatch.setitem(sys.modules, "tiktoken", SimpleNamespace(get_encoding=lambda _name: encoding))
+    document = {
+        "blocks": [
+            {
+                "type": "table",
+                "id": "b1",
+                "headers": ["head", 2],
+                "rows": [
+                    ["a", "b"],
+                    {"cells": [None, {"blocks": [{"type": "paragraph", "text": "cell"}]}]},
+                ],
+                "caption": "caption",
+            },
+            {
+                "type": "paragraph",
+                "id": "b2",
+                "text": "link text",
+                "links": [{"id": "link-1", "href": "/target", "text": "target"}],
+            },
+        ],
+    }
+    add_token_counts(document, "fake-encoding")
+    assert document["tokenization"]["version"] == "1.2"
+    assert document["token_counts"]["link-1"] > 0
+    assert document["token_counts"]["b1"] > 0

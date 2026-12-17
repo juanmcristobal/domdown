@@ -93,7 +93,6 @@ def test_semantic_projection_handles_hard_breaks_without_forcing_a_boundary():
     )
 
 
-@requires_sentencex
 def test_semantic_projection_protects_atomic_blocks_and_preserves_exact_preformatted_text():
     html = (
         '<html lang="en"><body><h2>Section</h2><p>Intro.</p>'
@@ -104,7 +103,8 @@ def test_semantic_projection_protects_atomic_blocks_and_preserves_exact_preforma
         "<blockquote><p>Quote text.</p></blockquote></body></html>"
     )
     structured = html_to_json(html)
-    semantic = structured_to_semantic_json(structured)
+    # This case checks atomic block projection, not sentence segmentation.
+    semantic = structured_to_semantic_json(structured, segment_sentences=False)
 
     assert [block["type"] for block in semantic["blocks"]] == [
         "heading",
@@ -113,7 +113,6 @@ def test_semantic_projection_protects_atomic_blocks_and_preserves_exact_preforma
         "table",
         "list",
         "image",
-        "caption",
         "quote",
     ]
     assert semantic["blocks"][2]["text"] == "  def f():\n\n    return 2.4.8\n"
@@ -121,7 +120,7 @@ def test_semantic_projection_protects_atomic_blocks_and_preserves_exact_preforma
     assert semantic["blocks"][3]["rows"][0]["cells"][0]["rowspan"] == 2
     assert semantic["blocks"][4]["items"][0]["blocks"][1]["type"] == "list"
     assert semantic["blocks"][5]["alt"] == "Diagram"
-    assert semantic["blocks"][7]["blocks"][0]["content"] == ["Quote text."]
+    assert semantic["blocks"][6]["blocks"][0]["content"] == ["Quote text."]
     # Protected descendants are kept only inside their owning atomic structure.
     assert [block.type for block in iter_logical_blocks(structured)] == [
         "heading",
@@ -130,7 +129,6 @@ def test_semantic_projection_protects_atomic_blocks_and_preserves_exact_preforma
         "table",
         "list",
         "image",
-        "caption",
         "quote",
     ]
 

@@ -58,6 +58,6 @@ setup(
     name="domdown",
     packages=find_packages(include=["domdown", "domdown.*"]),
     url="https://github.com/juanmcristobal/domdown",
-    version='0.5.0',
+    version='0.5.1',
     zip_safe=False,
 )

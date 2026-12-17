@@ -67,7 +67,7 @@ def test_paragraph_and_sentence_hashes_use_plain_text_not_inline_markdown():
             }
         ],
     }
-    document = structured_to_semantic_json(source, segment_sentences=False)
+    document = structured_to_semantic_json(source, segment_sentences=False, text_format="markdown")
     paragraph = document["blocks"][0]
     expected = hashlib.sha256("Use Unicode café.".encode("utf-8")).hexdigest()
     assert paragraph["hash"] == expected
@@ -306,7 +306,7 @@ def test_reading_time_capsule_is_complementary_and_not_sent_to_sentencex(monkeyp
         "<p>Article body.</p>"
         "</article></main></body></html>"
     )
-    document = html_to_semantic_json(html, segment_sentences=True)
+    document = html_to_semantic_json(html, segment_sentences=True, text_format="markdown")
     metadata, narrative = document["blocks"]
     assert metadata["role"] == "complement"
     assert metadata["text"] == "14 min read[Topic](/topic)"

@@ -48,6 +48,7 @@ def html_to_semantic_json(
     document_id: str | None = None,
     tokenizer: Tokenizer | None = None,
     tokenizer_name: str | None = None,
+    text_format: str = "plain",
 ) -> dict[str, Any]:
     """Prepare HTML once, then return the experimental semantic projection."""
 
@@ -65,6 +66,7 @@ def html_to_semantic_json(
         document_id=document_id,
         tokenizer=tokenizer,
         tokenizer_name=tokenizer_name,
+        text_format=text_format,
     )
 
 
